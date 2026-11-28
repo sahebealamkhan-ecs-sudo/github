@@ -986,22 +986,6 @@ export function drawFighter(
     ctx.restore();
   }
 
-  // Boss Villain ambient chakra pressure ring (Madara Uchiha)
-  if (f.profile.isBoss && f.hp > 0 && !(f.profile.hasSusanoo && (f.state === 'rage' || f.state === 'victory' || f.rage >= MAX_RAGE))) {
-    ctx.save();
-    const bossPulse = 1 + Math.sin(time * 7.5) * 0.08;
-    ctx.globalCompositeOperation = 'lighter';
-    const bossGrad = ctx.createRadialGradient(f.x, f.y - 76, 10, f.x, f.y - 76, 84 * bossPulse);
-    bossGrad.addColorStop(0, 'rgba(99, 102, 241, 0.34)');
-    bossGrad.addColorStop(0.55, 'rgba(220, 38, 38, 0.16)');
-    bossGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = bossGrad;
-    ctx.beginPath();
-    ctx.ellipse(f.x, f.y - 76, 62 * bossPulse, 88 * bossPulse, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
   // Uchiha Clan Susanoo manifestation during Rage Art, Victory, or when Rage Ready
   if (f.profile.hasSusanoo && (f.state === 'rage' || f.state === 'victory' || f.rage >= MAX_RAGE)) {
     drawSusanooAura(ctx, f, time);
@@ -1801,7 +1785,7 @@ function drawFighterBody(
     ctx.strokeRect(-16, -46, 32, 14);
     ctx.strokeRect(-14, -29, 28, 13);
     ctx.strokeRect(-13, -14, 26, 9);
-    // Dark waist sash & glowing Boss Uchiha buckle
+    // Dark waist sash & glowing Uchiha buckle
     ctx.fillStyle = hitFlash ? '#ffffff' : '#1e1b4b';
     ctx.fillRect(-15, -4, 30, 8);
     if (!hitFlash && !isGhost) {
@@ -3906,7 +3890,7 @@ function drawVictoryBackdropVfx(ctx: CanvasRenderingContext2D, f: FighterEntity,
     ctx.arc(f.x, f.y - 108, 115 * pulse, 0, Math.PI * 2);
     ctx.fill();
   } else if (id === 'madara') {
-    // Boss Madara: Twin Eternal Mangekyo + Rinnegan celestial crest glowing behind him
+    // Madara Uchiha: Twin Eternal Mangekyo + Rinnegan celestial crest glowing behind him
     ctx.strokeStyle = '#818cf8';
     ctx.lineWidth = 3.2;
     ctx.globalAlpha = 0.82;

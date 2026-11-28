@@ -75,7 +75,7 @@ export const CHARACTER_SPECIAL_CINEMATICS: Record<FighterId, SpecialCinematicMet
   },
   madara: {
     style: 'susanoo_cleave',
-    badge: 'Final Boss · Eternal Rinnegan Art',
+    badge: 'Eternal Rinnegan Art',
     incantation: 'Witness the devastation of Perfect Susanoo!',
     accentHex: '#6366f1',
     secondaryHex: '#ef4444',

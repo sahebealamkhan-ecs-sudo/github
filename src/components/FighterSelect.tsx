@@ -2,12 +2,10 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowLeftRight,
-  Crown,
   Gamepad2,
   Keyboard,
   Layers,
   Music,
-  Shield,
   Shuffle,
   Swords,
   Users,
@@ -15,7 +13,6 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from '../game/audio';
-import { BOSS_FIGHT_MADARA_HP, CPU_MADARA_HP } from '../game/engine';
 import {
   ConnectedGamepadInfo,
   GamepadAssignment,
@@ -89,17 +86,10 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
   onStartFight,
 }) => {
   const [p1Id, setP1Id] = useState<FighterId>(initialP1);
-  const [p2Id, setP2Id] = useState<FighterId>(mode === 'BOSS_FIGHT' ? 'madara' : initialP2);
+  const [p2Id, setP2Id] = useState<FighterId>(initialP2);
   const [selectingSlot, setSelectingSlot] = useState<SelectingSlot>('p1');
   const [gamepads, setGamepads] = useState<ConnectedGamepadInfo[]>(() => getConnectedGamepads());
   const recentCpuPicksRef = React.useRef<FighterId[]>([initialP2]);
-
-  useEffect(() => {
-    if (mode === 'BOSS_FIGHT') {
-      setP2Id('madara');
-      setSelectingSlot('p1');
-    }
-  }, [mode]);
 
   useEffect(() => {
     const syncGamepads = () => {
@@ -153,10 +143,7 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
     soundEngine.startMusic();
     soundEngine.playMenuClick(false);
     onChangeMode(nextMode);
-    if (nextMode === 'BOSS_FIGHT') {
-      setSelectingSlot('p1');
-      setP2Id('madara');
-    } else if (nextMode === 'VS_P2') {
+    if (nextMode === 'VS_P2') {
       setSelectingSlot('p2');
     } else {
       setSelectingSlot('p1');
@@ -169,11 +156,9 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
   const handlePickFighter = (fighter: FighterProfile) => {
     soundEngine.startMusic();
     soundEngine.playMenuClick(false);
-    if (mode === 'BOSS_FIGHT' || selectingSlot === 'p1') {
+    if (selectingSlot === 'p1') {
       setP1Id(fighter.id);
-      if (mode === 'BOSS_FIGHT') {
-        setP2Id('madara');
-      } else if (mode === 'VS_CPU') {
+      if (mode === 'VS_CPU') {
         setP2Id(pickFreshCpuRival(fighter.id, p2Id));
       }
     } else {
@@ -183,19 +168,12 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
 
   const handleRandomMatchup = () => {
     soundEngine.playMenuClick(false);
-    const allFighters = [...HERO_FIGHTERS, ...VILLAIN_FIGHTERS];
-    if (mode === 'BOSS_FIGHT') {
-      const randomHero = HERO_FIGHTERS[Math.floor(Math.random() * HERO_FIGHTERS.length)];
+    const randomHero = HERO_FIGHTERS[Math.floor(Math.random() * HERO_FIGHTERS.length)];
+    if (mode === 'VS_P2') {
+      const randomVillain = VILLAIN_FIGHTERS[Math.floor(Math.random() * VILLAIN_FIGHTERS.length)];
       setP1Id(randomHero.id);
-      setP2Id('madara');
-    } else if (mode === 'VS_P2') {
-      const f1 = allFighters[Math.floor(Math.random() * allFighters.length)];
-      const f2Pool = allFighters.filter((f) => f.id !== f1.id);
-      const f2 = f2Pool[Math.floor(Math.random() * f2Pool.length)] ?? allFighters[0];
-      setP1Id(f1.id);
-      setP2Id(f2.id);
+      setP2Id(randomVillain.id);
     } else {
-      const randomHero = HERO_FIGHTERS[Math.floor(Math.random() * HERO_FIGHTERS.length)];
       setP1Id(randomHero.id);
       setP2Id(pickFreshCpuRival(randomHero.id, p2Id));
     }
@@ -230,7 +208,7 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
           <span>Zero Fighter</span>
         </button>
 
-        {/* 3-MODE SWITCHER */}
+        {/* 2-MODE SWITCHER */}
         <div
           className="flex items-center p-0.5 bg-[#121622] border border-white/12 rounded-lg"
           role="group"
@@ -246,18 +224,6 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
             }`}
           >
             1P vs Computer
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectMode('BOSS_FIGHT')}
-            className={`px-3.5 py-1.5 text-xs font-bold rounded-md transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-              mode === 'BOSS_FIGHT'
-                ? 'bg-gradient-to-r from-rose-600 to-indigo-600 text-white shadow-sm'
-                : 'text-rose-200 hover:text-white'
-            }`}
-          >
-            <Crown className="w-3.5 h-3.5 text-amber-300" />
-            <span>Boss Fight</span>
           </button>
           <button
             type="button"
@@ -285,34 +251,21 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              {mode === 'BOSS_FIGHT'
-                ? 'Pick Challenger (P1)'
-                : mode === 'VS_CPU'
-                ? 'Pick Player 1'
-                : 'P1 (You)'}
+              {mode === 'VS_CPU' ? 'Pick Player 1' : 'P1 (You)'}
             </button>
 
             <button
               type="button"
-              disabled={mode === 'BOSS_FIGHT'}
-              onClick={() => {
-                if (mode !== 'BOSS_FIGHT') setSelectingSlot('p2');
-              }}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                mode === 'BOSS_FIGHT'
-                  ? 'bg-rose-950/75 text-rose-300 border border-rose-500/35 cursor-not-allowed'
-                  : selectingSlot === 'p2'
+              onClick={() => setSelectingSlot('p2')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                selectingSlot === 'p2'
                   ? mode === 'VS_P2'
-                    ? 'bg-sky-500 text-slate-950 cursor-pointer'
-                    : 'bg-rose-500 text-white cursor-pointer'
-                  : 'text-slate-400 hover:text-white cursor-pointer'
+                    ? 'bg-sky-500 text-slate-950'
+                    : 'bg-rose-500 text-white'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
-              {mode === 'BOSS_FIGHT'
-                ? 'Boss: Madara (Locked)'
-                : mode === 'VS_P2'
-                ? 'P2 (Friend)'
-                : 'Pick Rival CPU'}
+              {mode === 'VS_P2' ? 'P2 (Friend)' : 'Pick Rival CPU'}
             </button>
           </div>
 
@@ -368,11 +321,7 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
 
           <div className="flex flex-col items-center justify-center px-2 text-center">
             <div className="text-[10px] font-mono-num font-bold uppercase tracking-widest text-slate-400 mb-0.5">
-              {mode === 'BOSS_FIGHT'
-                ? 'Ultimate Boss · 3 Phases'
-                : mode === 'VS_P2'
-                ? '2P Friend Versus'
-                : 'Solo 3-Round Arcade'}
+              {mode === 'VS_P2' ? '2P Friend Versus' : 'Solo 3-Round Arcade'}
             </div>
             <div className="font-display text-4xl font-black tracking-widest text-amber-400 leading-none">
               VS
@@ -382,88 +331,45 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
               onClick={() => {
                 soundEngine.stopMusicLoop();
                 soundEngine.playMenuClick(true);
-                onStartFight(p1Id, mode === 'BOSS_FIGHT' ? 'madara' : p2Id, mode);
+                onStartFight(p1Id, p2Id, mode);
               }}
-              className={`mt-2 flex items-center gap-2 px-6 py-2 rounded-lg active:scale-[0.98] font-display text-xl tracking-wider uppercase font-extrabold transition-all shadow-lg cursor-pointer whitespace-nowrap ${
-                mode === 'BOSS_FIGHT'
-                  ? 'bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-slate-950 shadow-rose-500/25'
-                  : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20'
-              }`}
+              className="mt-2 flex items-center gap-2 px-6 py-2 rounded-lg active:scale-[0.98] font-display text-xl tracking-wider uppercase font-extrabold transition-all shadow-lg cursor-pointer whitespace-nowrap bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20"
             >
-              {mode === 'BOSS_FIGHT' ? <Crown className="w-4 h-4" /> : <Swords className="w-4 h-4" />}
-              <span>{mode === 'BOSS_FIGHT' ? 'Challenge Boss' : 'Start Fight'}</span>
+              <Swords className="w-4 h-4" />
+              <span>Start Fight</span>
             </button>
             <div className="mt-1.5 flex items-center gap-2 text-[10px] text-slate-400 font-mono-num">
               {ROUNDS.map((r) => (
                 <span key={r.roundNumber}>
-                  R{r.roundNumber}: {mode === 'BOSS_FIGHT' ? `Phase ${r.roundNumber}` : r.name}
+                  R{r.roundNumber}: {r.name}
                 </span>
               ))}
             </div>
           </div>
 
           <div
-            onClick={() => {
-              if (mode !== 'BOSS_FIGHT') setSelectingSlot('p2');
-            }}
-            className={`p-1.5 rounded-lg border transition-colors ${
-              mode === 'BOSS_FIGHT'
-                ? 'border-rose-500/65 bg-gradient-to-l from-rose-950/45 to-indigo-950/35 cursor-default'
-                : selectingSlot === 'p2'
+            onClick={() => setSelectingSlot('p2')}
+            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+              selectingSlot === 'p2'
                 ? mode === 'VS_P2'
-                  ? 'border-sky-400/65 bg-sky-500/6 cursor-pointer'
-                  : 'border-rose-400/65 bg-rose-500/6 cursor-pointer'
-                : 'border-transparent hover:border-white/15 cursor-pointer'
+                  ? 'border-sky-400/65 bg-sky-500/6'
+                  : 'border-rose-400/65 bg-rose-500/6'
+                : 'border-transparent hover:border-white/15'
             }`}
           >
             <FighterPreviewCard
               fighter={p2}
               slotLabel={
-                mode === 'BOSS_FIGHT'
-                  ? 'Ultimate Villain · Locked Boss'
-                  : mode === 'VS_P2'
+                mode === 'VS_P2'
                   ? `Player 2 (Friend · ${p2Gamepad ? p2Gamepad.label : '2nd / Split Keyboard'})`
-                  : p2.id === 'madara'
-                  ? 'CPU Boss · High Armor'
                   : 'Rival CPU · Auto-Switches'
               }
               playerName={mode === 'VS_P2' ? p2PlayerName : undefined}
               onChangePlayerName={mode === 'VS_P2' ? onChangeP2PlayerName : undefined}
-              bossHp={
-                mode !== 'VS_P2' && p2.id === 'madara'
-                  ? mode === 'BOSS_FIGHT'
-                    ? BOSS_FIGHT_MADARA_HP
-                    : CPU_MADARA_HP
-                  : undefined
-              }
-              bossArmorLabel={
-                mode === 'BOSS_FIGHT'
-                  ? '44% Armor Resist'
-                  : mode === 'VS_CPU' && p2.id === 'madara'
-                  ? '28% Armor Resist'
-                  : undefined
-              }
               align="right"
             />
           </div>
         </section>
-
-        {mode === 'BOSS_FIGHT' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg bg-gradient-to-r from-[#1b0e18] via-[#151126] to-[#1b0e18] border border-rose-500/40 text-[11px] font-mono-num text-rose-100 shrink-0">
-            <div className="flex items-center gap-2 font-bold">
-              <Crown className="w-4 h-4 text-amber-300 shrink-0" />
-              <span>
-                BOSS FIGHT MODE: Madara Uchiha is locked as the Ultimate Villain across all 3 rounds
-              </span>
-            </div>
-            <div className="flex items-center gap-3 text-[10px] text-amber-200">
-              <span className="inline-flex items-center gap-1">
-                <Shield className="w-3.5 h-3.5 text-rose-300" />
-                <span>{BOSS_FIGHT_MADARA_HP.toLocaleString()} HP · Heavy Damage Resistance</span>
-              </span>
-            </div>
-          </div>
-        )}
 
         {/* Joystick & Keyboard Controls Banner */}
         {mode === 'VS_P2' ? (
@@ -630,7 +536,7 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
                 </h2>
               </div>
               <span className="text-xs text-slate-400 truncate">
-                Madara (Final Boss) · Broly · Aizen · Kaido · Sukuna · Beerus
+                Madara · Broly · Aizen · Kaido · Sukuna · Beerus
               </span>
             </div>
 
@@ -749,14 +655,12 @@ const FighterTile: React.FC<{
     ? mode === 'VS_P2'
       ? 'border-sky-400 bg-[#111c2c]'
       : 'border-rose-500 bg-[#1c141d]'
-    : fighter.isBoss
-    ? 'border-indigo-400/45 bg-[#161224] hover:border-rose-400/75 hover:bg-[#1e152c]'
     : 'border-white/8 bg-[#10141f] hover:border-white/25 hover:bg-[#151a28]';
 
   const badges: string[] = [];
   if (isP1) badges.push('P1');
   if (isP2) {
-    badges.push(mode === 'VS_P2' ? 'P2' : mode === 'BOSS_FIGHT' ? 'BOSS' : 'CPU');
+    badges.push(mode === 'VS_P2' ? 'P2' : 'CPU');
   }
 
   return (
@@ -766,11 +670,7 @@ const FighterTile: React.FC<{
       className={`group relative flex flex-col gap-2 p-2.5 rounded-lg border text-left transition-all cursor-pointer ${borderClass}`}
     >
       <div className="flex items-center gap-2.5">
-        <div
-          className={`w-12 h-12 rounded-md overflow-hidden shrink-0 border ${
-            fighter.isBoss ? 'border-rose-400/70 shadow-[0_0_12px_rgba(99,102,241,0.45)]' : 'border-white/10'
-          }`}
-        >
+        <div className="w-12 h-12 rounded-md overflow-hidden shrink-0 border border-white/10">
           <FighterPortrait fighter={fighter} className="w-full h-full" />
         </div>
         <div className="min-w-0 flex-1">
@@ -790,15 +690,10 @@ const FighterTile: React.FC<{
               >
                 {badges.join('/')}
               </span>
-            ) : fighter.isBoss ? (
-              <span className="inline-flex items-center gap-1 text-[10px] font-mono-num font-extrabold uppercase tracking-wider text-rose-300 shrink-0">
-                <Crown className="w-3 h-3 text-amber-300 shrink-0" />
-                <span>BOSS</span>
-              </span>
             ) : null}
           </div>
           <p className="text-[11px] text-slate-400 truncate mt-0.5">
-            {fighter.isBoss ? 'Final Boss · Eternal Rinnegan' : fighter.anime}
+            {fighter.anime}
           </p>
         </div>
       </div>
@@ -815,24 +710,14 @@ const FighterPreviewCard: React.FC<{
   slotLabel: string;
   playerName?: string;
   onChangePlayerName?: (name: string) => void;
-  bossHp?: number;
-  bossArmorLabel?: string;
   align: 'left' | 'right';
-}> = ({ fighter, slotLabel, playerName, onChangePlayerName, bossHp, bossArmorLabel, align }) => {
+}> = ({ fighter, slotLabel, playerName, onChangePlayerName, align }) => {
   const isRight = align === 'right';
-  const teamTextColor = fighter.isBoss
-    ? 'text-rose-300'
-    : fighter.team === 'HERO'
-    ? 'text-sky-400'
-    : 'text-rose-400';
+  const teamTextColor = fighter.team === 'HERO' ? 'text-sky-400' : 'text-rose-400';
 
   return (
     <div className={`flex items-center gap-3.5 ${isRight ? 'flex-row-reverse text-right' : ''}`}>
-      <div
-        className={`w-18 h-18 rounded-lg overflow-hidden border shrink-0 ${
-          fighter.isBoss ? 'border-rose-400/80 shadow-[0_0_16px_rgba(99,102,241,0.5)]' : 'border-white/12'
-        }`}
-      >
+      <div className="w-18 h-18 rounded-lg overflow-hidden border shrink-0 border-white/12">
         <FighterPortrait fighter={fighter} className="w-full h-full" />
       </div>
 
@@ -841,7 +726,7 @@ const FighterPreviewCard: React.FC<{
           <span className="text-slate-400 font-medium truncate">{slotLabel}</span>
           <span className="text-slate-600 shrink-0" aria-hidden="true">·</span>
           <span className={`font-semibold truncate ${teamTextColor}`}>
-            {fighter.isBoss ? 'FINAL BOSS' : fighter.anime}
+            {fighter.anime}
           </span>
         </div>
 
@@ -857,12 +742,6 @@ const FighterPreviewCard: React.FC<{
           <span>SPD {fighter.stats.speed}</span>
           <span>PWR {fighter.stats.power}</span>
           <span>DEF {fighter.stats.defense}</span>
-          {bossHp !== undefined && (
-            <span className="text-rose-300 font-bold">HP {bossHp.toLocaleString()}</span>
-          )}
-          {bossArmorLabel && (
-            <span className="text-amber-300 font-bold">{bossArmorLabel}</span>
-          )}
           {onChangePlayerName && playerName !== undefined && (
             <label
               onClick={(e) => e.stopPropagation()}

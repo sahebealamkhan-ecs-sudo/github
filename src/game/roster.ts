@@ -1,6 +1,6 @@
 export type TeamCategory = 'HERO' | 'VILLAIN';
 
-export type GameMode = 'VS_CPU' | 'BOSS_FIGHT' | 'VS_P2';
+export type GameMode = 'VS_CPU' | 'VS_P2';
 
 export type DifficultyLevel = 'EASY' | 'MEDIUM' | 'HARD';
 
@@ -45,7 +45,7 @@ export const DIFFICULTY_CONFIGS: Record<DifficultyLevel, DifficultyConfig> = {
   HARD: {
     id: 'HARD',
     label: 'Hard',
-    subtitle: 'Relentless Boss AI · Fast combos',
+    subtitle: 'Relentless Rival AI · Fast combos',
     aiAggressionMult: 1.25,
     aiBlockMult: 1.32,
     aiComboMult: 1.3,
@@ -133,7 +133,6 @@ export interface FighterProfile {
   hasKamui?: boolean;
   hasShadowArmy?: boolean;
   hasStand?: boolean;
-  isBoss?: boolean;
   stats: {
     speed: number;
     power: number;
@@ -202,11 +201,11 @@ export const ROUNDS: readonly RoundConfig[] = [
     name: 'Last Round',
     subtitle: 'Round 3 · Final Showdown',
     stageKey: 'eclipse',
-    aiAggression: 1.0,
-    aiBlockChance: 0.56,
-    aiComboChance: 0.88,
-    rageGainMultiplier: 1.55,
-    damageMultiplier: 1.16,
+    aiAggression: 0.94,
+    aiBlockChance: 0.48,
+    aiComboChance: 0.82,
+    rageGainMultiplier: 1.45,
+    damageMultiplier: 1.1,
     timerSeconds: 60,
   },
 ] as const;
@@ -969,21 +968,20 @@ export const FIGHTERS: readonly FighterProfile[] = [
     defenseFactor: 1.08,
   },
 
-  // ================= VILLAINS TEAM (FULL ROSTER + MADARA FINAL BOSS) =================
+  // ================= VILLAINS TEAM (FULL ROSTER) =================
   {
     id: 'madara',
     name: 'Madara Uchiha',
     anime: 'Naruto · Uchiha Clan',
-    title: 'Final Boss · Eternal Rinnegan',
+    title: 'Eternal Rinnegan',
     team: 'VILLAIN',
-    archetype: 'Supreme Boss · Perfect Susanoo',
+    archetype: 'Uchiha Legend · Perfect Susanoo',
     specialName: 'Fire Style',
     specialType: 'projectile',
     rageArtName: 'Perfect Susanoo',
     rageArtType: 'beam',
     hasSusanoo: true,
-    isBoss: true,
-    stats: { speed: 96, power: 100, defense: 99 },
+    stats: { speed: 91, power: 91, defense: 87 },
     palette: {
       primary: '#991b1b',
       secondary: '#17171f',
@@ -993,9 +991,9 @@ export const FIGHTERS: readonly FighterProfile[] = [
       aura: '#6366f1',
       beamCore: '#c7d2fe',
     },
-    speedFactor: 1.12,
-    powerFactor: 1.24,
-    defenseFactor: 1.22,
+    speedFactor: 1.04,
+    powerFactor: 1.03,
+    defenseFactor: 1.0,
   },
   {
     id: 'itachi',
@@ -1500,9 +1498,9 @@ export const FIGHTERS: readonly FighterProfile[] = [
       aura: '#22c55e',
       beamCore: '#bbf7d0',
     },
-    speedFactor: 1.06,
-    powerFactor: 1.1,
-    defenseFactor: 1.05,
+    speedFactor: 1.05,
+    powerFactor: 1.06,
+    defenseFactor: 1.02,
   },
   {
     id: 'cell',
@@ -1515,7 +1513,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'Solar Kamehameha',
     rageArtType: 'beam',
-    stats: { speed: 91, power: 92, defense: 87 },
+    stats: { speed: 90, power: 90, defense: 85 },
     palette: {
       primary: '#15803d',
       secondary: '#090b10',
@@ -1525,9 +1523,9 @@ export const FIGHTERS: readonly FighterProfile[] = [
       aura: '#eab308',
       beamCore: '#fef08a',
     },
-    speedFactor: 1.05,
-    powerFactor: 1.05,
-    defenseFactor: 1.02,
+    speedFactor: 1.04,
+    powerFactor: 1.03,
+    defenseFactor: 1.0,
   },
   {
     id: 'kidbuu',
@@ -1540,7 +1538,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'Planet Burst',
     rageArtType: 'orb',
-    stats: { speed: 94, power: 91, defense: 84 },
+    stats: { speed: 93, power: 90, defense: 83 },
     palette: {
       primary: '#f8fafc',
       secondary: '#eab308',
@@ -1550,9 +1548,9 @@ export const FIGHTERS: readonly FighterProfile[] = [
       aura: '#f43f5e',
       beamCore: '#fbcfe8',
     },
-    speedFactor: 1.09,
-    powerFactor: 1.04,
-    defenseFactor: 0.99,
+    speedFactor: 1.07,
+    powerFactor: 1.03,
+    defenseFactor: 0.98,
   },
   {
     id: 'gokublack',
@@ -1565,7 +1563,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'Rosé Divine Lasso',
     rageArtType: 'slash',
-    stats: { speed: 93, power: 92, defense: 85 },
+    stats: { speed: 91, power: 90, defense: 84 },
     palette: {
       primary: '#1e293b',
       secondary: '#dc2626',
@@ -1575,9 +1573,9 @@ export const FIGHTERS: readonly FighterProfile[] = [
       aura: '#db2777',
       beamCore: '#fbcfe8',
     },
-    speedFactor: 1.07,
-    powerFactor: 1.05,
-    defenseFactor: 1.0,
+    speedFactor: 1.05,
+    powerFactor: 1.03,
+    defenseFactor: 0.99,
   },
   {
     id: 'aizen',
@@ -1590,7 +1588,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'Hado 99: Goryutenmetsu',
     rageArtType: 'beam',
-    stats: { speed: 92, power: 93, defense: 89 },
+    stats: { speed: 91, power: 91, defense: 87 },
     palette: {
       primary: '#f8fafc',
       secondary: '#7c3aed',
@@ -1600,9 +1598,9 @@ export const FIGHTERS: readonly FighterProfile[] = [
       aura: '#7c3aed',
       beamCore: '#e9d5ff',
     },
-    speedFactor: 1.06,
-    powerFactor: 1.06,
-    defenseFactor: 1.04,
+    speedFactor: 1.05,
+    powerFactor: 1.04,
+    defenseFactor: 1.01,
   },
   {
     id: 'ulquiorra',
@@ -1615,7 +1613,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'Lanza del Relampago',
     rageArtType: 'slash',
-    stats: { speed: 94, power: 91, defense: 84 },
+    stats: { speed: 93, power: 90, defense: 83 },
     palette: {
       primary: '#090b10',
       secondary: '#f8fafc',
@@ -1625,9 +1623,9 @@ export const FIGHTERS: readonly FighterProfile[] = [
       aura: '#10b981',
       beamCore: '#86efac',
     },
-    speedFactor: 1.08,
-    powerFactor: 1.04,
-    defenseFactor: 1.0,
+    speedFactor: 1.07,
+    powerFactor: 1.03,
+    defenseFactor: 0.99,
   },
   {
     id: 'kaido',
@@ -1640,7 +1638,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'Thunder Bagua Flame',
     rageArtType: 'orb',
-    stats: { speed: 87, power: 96, defense: 92 },
+    stats: { speed: 86, power: 93, defense: 89 },
     palette: {
       primary: '#581c87',
       secondary: '#dc2626',
@@ -1651,8 +1649,8 @@ export const FIGHTERS: readonly FighterProfile[] = [
       beamCore: '#fdba74',
     },
     speedFactor: 1.01,
-    powerFactor: 1.08,
-    defenseFactor: 1.06,
+    powerFactor: 1.05,
+    defenseFactor: 1.02,
   },
   {
     id: 'blackbeard',
@@ -1665,7 +1663,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'Quake Darkness Crush',
     rageArtType: 'orb',
-    stats: { speed: 86, power: 94, defense: 89 },
+    stats: { speed: 86, power: 92, defense: 87 },
     palette: {
       primary: '#090b10',
       secondary: '#b91c1c',
@@ -1676,8 +1674,8 @@ export const FIGHTERS: readonly FighterProfile[] = [
       beamCore: '#e2e8f0',
     },
     speedFactor: 1.0,
-    powerFactor: 1.06,
-    defenseFactor: 1.04,
+    powerFactor: 1.04,
+    defenseFactor: 1.01,
   },
   {
     id: 'meruem',
@@ -1690,7 +1688,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'King’s Rage Blast',
     rageArtType: 'beam',
-    stats: { speed: 95, power: 94, defense: 89 },
+    stats: { speed: 93, power: 92, defense: 87 },
     palette: {
       primary: '#14532d',
       secondary: '#7e22ce',
@@ -1700,9 +1698,9 @@ export const FIGHTERS: readonly FighterProfile[] = [
       aura: '#a855f7',
       beamCore: '#fef08a',
     },
-    speedFactor: 1.09,
-    powerFactor: 1.06,
-    defenseFactor: 1.03,
+    speedFactor: 1.07,
+    powerFactor: 1.04,
+    defenseFactor: 1.01,
   },
   {
     id: 'allforone',
@@ -1715,7 +1713,7 @@ export const FIGHTERS: readonly FighterProfile[] = [
     specialType: 'projectile',
     rageArtName: 'Omni-Factor Unleash',
     rageArtType: 'orb',
-    stats: { speed: 88, power: 94, defense: 88 },
+    stats: { speed: 88, power: 92, defense: 87 },
     palette: {
       primary: '#090b10',
       secondary: '#dc2626',
@@ -1726,8 +1724,8 @@ export const FIGHTERS: readonly FighterProfile[] = [
       beamCore: '#fca5a5',
     },
     speedFactor: 1.02,
-    powerFactor: 1.06,
-    defenseFactor: 1.03,
+    powerFactor: 1.04,
+    defenseFactor: 1.01,
   },
 ] as const;
 
@@ -1832,31 +1830,42 @@ export function pickCpuRivalForPlayer(
   p1Id: FighterId,
   excludeIds: FighterId[] = []
 ): FighterProfile {
+  const p1 = getFighterById(p1Id);
+  const targetTeam: TeamCategory = p1.team === 'HERO' ? 'VILLAIN' : 'HERO';
   const excluded = new Set<FighterId>([p1Id, ...excludeIds]);
   const preferredIds = (PLAYER_RIVAL_POOLS[p1Id] ?? []).filter(
-    (id) => !excluded.has(id)
+    (id) => !excluded.has(id) && getFighterById(id).team === targetTeam
   );
 
   if (preferredIds.length > 0 && Math.random() < 0.72) {
     return getFighterById(preferredIds[Math.floor(Math.random() * preferredIds.length)]);
   }
-  return pickNextCpuFighter(Array.from(excluded));
+  return pickNextCpuFighter(Array.from(excluded), targetTeam);
 }
 
-export function pickNextCpuFighter(excludeIds: FighterId[]): FighterProfile {
+export function pickNextCpuFighter(
+  excludeIds: FighterId[],
+  preferredTeam?: TeamCategory
+): FighterProfile {
   const excluded = new Set(excludeIds);
-  const iconicPool = ICONIC_CPU_RIVALS.filter((id) => !excluded.has(id)).map((id) =>
-    getFighterById(id)
-  );
-  const allPool = ACTIVE_FIGHTERS.filter((f) => !excluded.has(f.id));
+  const teamPool = preferredTeam
+    ? ACTIVE_FIGHTERS.filter((f) => f.team === preferredTeam && !excluded.has(f.id))
+    : ACTIVE_FIGHTERS.filter((f) => !excluded.has(f.id));
+  const iconicPool = ICONIC_CPU_RIVALS.filter((id) => {
+    if (excluded.has(id)) return false;
+    return preferredTeam ? getFighterById(id).team === preferredTeam : true;
+  }).map((id) => getFighterById(id));
 
   if (iconicPool.length > 0 && Math.random() < 0.68) {
     return iconicPool[Math.floor(Math.random() * iconicPool.length)];
   }
-  if (allPool.length > 0) {
-    return allPool[Math.floor(Math.random() * allPool.length)];
+  if (teamPool.length > 0) {
+    return teamPool[Math.floor(Math.random() * teamPool.length)];
   }
-  return ACTIVE_FIGHTERS[Math.floor(Math.random() * ACTIVE_FIGHTERS.length)];
+  const fallbackPool = preferredTeam
+    ? ACTIVE_FIGHTERS.filter((f) => f.team === preferredTeam)
+    : ACTIVE_FIGHTERS;
+  return fallbackPool[Math.floor(Math.random() * fallbackPool.length)];
 }
 
 export interface MatchHistoryEntry {

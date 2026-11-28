@@ -282,15 +282,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
           <button
             type="button"
-            onClick={() => handleStartClick('BOSS_FIGHT')}
-            className="px-5 py-3.5 rounded-lg bg-gradient-to-r from-rose-950/95 to-indigo-950/95 hover:from-rose-900/95 hover:to-indigo-900/95 border border-rose-400/60 text-rose-100 font-display text-xl tracking-wider uppercase font-extrabold transition-all shadow-lg shadow-rose-900/30 cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
-          >
-            <Crown className="w-5 h-5 text-amber-300 shrink-0" />
-            <span>Boss Fight: Madara</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => handleStartClick('VS_P2')}
             className="px-5 py-3.5 rounded-lg bg-[#141a28]/92 hover:bg-[#1c2436] border border-sky-400/50 text-sky-200 font-display text-xl tracking-wider uppercase font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2"
           >
@@ -300,14 +291,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-300">
-          <button
-            type="button"
-            onClick={() => handleQuickClash('goku', 'madara', 'BOSS_FIGHT')}
-            className="hover:text-rose-300 underline underline-offset-4 decoration-rose-400/45 hover:decoration-rose-300 transition-colors cursor-pointer whitespace-nowrap"
-          >
-            Quick Boss Fight: Goku vs Madara
-          </button>
-          <span className="text-slate-600" aria-hidden="true">·</span>
           <button
             type="button"
             onClick={() => handleQuickClash('goku', 'frieza', 'VS_CPU')}
@@ -590,12 +573,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   const p2 = getFighterById(entry.p2Id);
                   const winner = getFighterById(entry.winnerId);
                   const isWin = entry.winnerSlot === 'p1';
-                  const modeBadge =
-                    entry.mode === 'VS_P2'
-                      ? '2P FRIEND'
-                      : entry.mode === 'BOSS_FIGHT'
-                      ? 'BOSS FIGHT'
-                      : null;
+                  const modeBadge = entry.mode === 'VS_P2' ? '2P FRIEND' : null;
                   return (
                     <li
                       key={entry.id}
@@ -621,11 +599,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                                 : 'LOSS'}
                             </span>
                             {modeBadge && (
-                              <span
-                                className={`px-1 py-0.2 rounded-xs bg-white/8 text-[9px] font-mono-num shrink-0 ${
-                                  entry.mode === 'BOSS_FIGHT' ? 'text-rose-300' : 'text-sky-300'
-                                }`}
-                              >
+                              <span className="px-1 py-0.2 rounded-xs bg-white/8 text-[9px] font-mono-num shrink-0 text-sky-300">
                                 {modeBadge}
                               </span>
                             )}

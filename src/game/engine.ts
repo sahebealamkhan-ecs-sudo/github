@@ -35,21 +35,14 @@ export const GROUND_Y = 592;
 export const STAGE_LEFT = 110;
 export const STAGE_RIGHT = 1170;
 export const MAX_HP = 1000;
-export const BOSS_FIGHT_MADARA_HP = 2200;
-export const CPU_MADARA_HP = 1550;
-export const BOSS_FIGHT_DAMAGE_RESIST_MULT = 0.56;
-export const CPU_MADARA_DAMAGE_RESIST_MULT = 0.72;
 export const MAX_RAGE = 100;
 export const COMBO_IDLE_TIMEOUT = 2.0;
 
 export function getFighterMaxHp(
-  slot: FighterSlot,
-  profile: FighterProfile,
-  mode: GameMode
+  _slot: FighterSlot,
+  _profile: FighterProfile,
+  _mode: GameMode
 ): number {
-  if (slot === 'p2' && mode !== 'VS_P2' && profile.id === 'madara') {
-    return mode === 'BOSS_FIGHT' ? BOSS_FIGHT_MADARA_HP : CPU_MADARA_HP;
-  }
   return MAX_HP;
 }
 
@@ -442,18 +435,9 @@ export class FightSimulation {
     this.difficulty = difficulty;
     this.stageTheme = stageTheme ?? getHomeWorldTheme(p1Profile);
     this.weatherState = createWeatherState(this.stageTheme, 1, weatherMode);
-    if (mode === 'BOSS_FIGHT') {
-      const bossMadara = getFighterById('madara');
-      this.p2TeamQueue = [bossMadara, bossMadara, bossMadara];
-    } else if (mode === 'VS_CPU') {
-      const reserveBossMadara = p1Profile.id !== 'madara' && p2Profile.id !== 'madara';
-      const round2Rival = pickCpuRivalForPlayer(
-        p1Profile.id,
-        reserveBossMadara ? [p2Profile.id, 'madara'] : [p2Profile.id]
-      );
-      const round3Rival = reserveBossMadara
-        ? getFighterById('madara')
-        : pickCpuRivalForPlayer(p1Profile.id, [p2Profile.id, round2Rival.id]);
+    if (mode === 'VS_CPU') {
+      const round2Rival = pickCpuRivalForPlayer(p1Profile.id, [p2Profile.id]);
+      const round3Rival = pickCpuRivalForPlayer(p1Profile.id, [p2Profile.id, round2Rival.id]);
       this.p2TeamQueue = [p2Profile, round2Rival, round3Rival];
     } else {
       this.p2TeamQueue = [p2Profile, p2Profile, p2Profile];
@@ -583,37 +567,22 @@ export class FightSimulation {
     const roundRival = this.p2TeamQueue[this.roundIndex] ?? this.p2.profile;
     this.p2.profile = roundRival;
 
-    // Reset both fighters for the round with Boss HP scaling when Madara is CPU
+    // Reset both fighters for the round with balanced HP
     const p1RoundMaxHp = getFighterMaxHp('p1', this.p1.profile, this.mode);
     const p2RoundMaxHp = getFighterMaxHp('p2', roundRival, this.mode);
     this.resetFighterForRound(this.p1, 380, 1, p1RoundMaxHp);
     this.resetFighterForRound(this.p2, 900, -1, p2RoundMaxHp);
-    if (this.mode === 'BOSS_FIGHT') {
-      this.p2.rage = cfg.roundNumber === 1 ? 10 : cfg.roundNumber === 2 ? 25 : 42;
-    } else if (this.mode === 'VS_CPU' && roundRival.isBoss && cfg.roundNumber === 3) {
-      this.p2.rage = 18;
-    }
 
-    // Super Saiyan 1 golden aura flash & Boss Madara crimson-indigo surge on intro
+    // Super Saiyan 1 golden aura flash on intro
     for (const fighter of [this.p1, this.p2]) {
       if (fighter.profile.id === 'goku' || fighter.profile.id === 'vegeta') {
         this.spawnRing(fighter.x, fighter.y - 84, '#fde047', 16);
         this.spawnSparks(fighter.x, fighter.y - 84, '#facc15', 16);
-      } else if (fighter.profile.isBoss) {
-        this.spawnRing(fighter.x, fighter.y - 84, '#6366f1', 22);
-        this.spawnRing(fighter.x, fighter.y - 84, '#ef4444', 14);
-        this.spawnSparks(fighter.x, fighter.y - 84, '#818cf8', 20);
       }
     }
 
     const roundHeadline =
-      this.mode === 'BOSS_FIGHT'
-        ? cfg.roundNumber === 1
-          ? 'Boss Phase 1'
-          : cfg.roundNumber === 2
-          ? 'Boss Phase 2'
-          : 'Final Boss'
-        : cfg.roundNumber === 1
+      cfg.roundNumber === 1
         ? 'Round 1'
         : cfg.roundNumber === 2
         ? 'Round 2'
@@ -622,14 +591,6 @@ export class FightSimulation {
     const subHeadline =
       this.mode === 'VS_P2'
         ? `${cfg.name.toUpperCase()} · P1 VS P2 (${roundRival.name.toUpperCase()})`
-        : this.mode === 'BOSS_FIGHT'
-        ? cfg.roundNumber === 1
-          ? 'MADARA UCHIHA · ULTIMATE VILLAIN'
-          : cfg.roundNumber === 2
-          ? 'ETERNAL RINNEGAN · ARMORED AWAKENING'
-          : 'PERFECT SUSANOO · FINAL SHOWDOWN'
-        : roundRival.isBoss
-        ? `FINAL BOSS · VS ${roundRival.name.toUpperCase()}`
         : this.roundIndex > 0
         ? `NEW CHALLENGER · VS ${roundRival.name.toUpperCase()}`
         : `${cfg.name.toUpperCase()} · VS ${roundRival.name.toUpperCase()}`;
@@ -1724,15 +1685,6 @@ export class FightSimulation {
     return { intensity, tier };
   }
 
-  private getBossDamageResistanceMult(defender: FighterEntity): number {
-    if (defender.slot === 'p2' && this.mode !== 'VS_P2' && defender.profile.id === 'madara') {
-      return this.mode === 'BOSS_FIGHT'
-        ? BOSS_FIGHT_DAMAGE_RESIST_MULT
-        : CPU_MADARA_DAMAGE_RESIST_MULT;
-    }
-    return 1.0;
-  }
-
   private applyHit(
     attacker: FighterEntity,
     defender: FighterEntity,
@@ -1762,20 +1714,13 @@ export class FightSimulation {
         : isHeroAttacker
         ? diffCfg.playerDamageMult
         : diffCfg.enemyDamageMult;
-    const bossResistanceMult = this.getBossDamageResistanceMult(defender);
-    const bossOffenseMult =
-      this.mode === 'BOSS_FIGHT' && attacker.slot === 'p2' && attacker.profile.id === 'madara'
-        ? 1.06 + this.roundIndex * 0.05
-        : 1.0;
 
     const rawDamage =
       def.damage *
       attacker.profile.powerFactor *
       (1 / defender.profile.defenseFactor) *
       cfg.damageMultiplier *
-      diffDamageScale *
-      bossResistanceMult *
-      bossOffenseMult;
+      diffDamageScale;
 
     const finalDamage = Math.max(8, Math.round(isGuarding ? rawDamage * 0.2 : rawDamage));
 
@@ -1785,7 +1730,7 @@ export class FightSimulation {
     // Super Meter gain: balanced meter buildup proportional to damage dealt or taken
     const prevAttackerSuper = attacker.rage;
     const prevDefenderSuper = defender.rage;
-    const dealtMeterScale = Math.max(460, MAX_HP * bossResistanceMult);
+    const dealtMeterScale = MAX_HP;
     const takenMeterScale = Math.max(MAX_HP, defender.maxHp * 0.72);
 
     if (def.rageGain > 0) {
@@ -2097,11 +2042,10 @@ export class FightSimulation {
           h.hitSlots.add(f.slot);
           const opp = this.getPrimaryTargetFor(f);
           const isGuarding = f.state === 'guard' && f.y >= GROUND_Y - 1;
-          const bossHazardResist = this.getBossDamageResistanceMult(f);
           const rawHazardDmg = isGuarding
             ? h.damage * 0.25
             : h.damage * (0.92 + this.roundIndex * 0.08);
-          const dmg = Math.max(isGuarding ? 4 : 6, Math.round(rawHazardDmg * bossHazardResist));
+          const dmg = Math.max(isGuarding ? 4 : 6, Math.round(rawHazardDmg));
 
           f.hp = Math.max(0, f.hp - dmg);
           f.hitFlashTimer = 0.11;
@@ -2188,12 +2132,9 @@ export class FightSimulation {
   private computeAIInput(dt: number): InputState {
     const cfg = this.currentRound;
     const diffCfg = DIFFICULTY_CONFIGS[this.difficulty];
-    const isBossMadaraAi = this.mode === 'BOSS_FIGHT' || this.p2.profile.id === 'madara';
-    const bossAggroBoost = this.mode === 'BOSS_FIGHT' ? 1.12 + this.roundIndex * 0.06 : isBossMadaraAi ? 1.06 : 1.0;
-    const bossGuardBoost = this.mode === 'BOSS_FIGHT' ? 1.14 : isBossMadaraAi ? 1.06 : 1.0;
-    const aggro = Math.min(1.32, cfg.aiAggression * diffCfg.aiAggressionMult * bossAggroBoost);
-    const blockChance = Math.min(0.88, cfg.aiBlockChance * diffCfg.aiBlockMult * bossGuardBoost);
-    const comboChance = Math.min(0.96, cfg.aiComboChance * diffCfg.aiComboMult * bossAggroBoost);
+    const aggro = Math.min(1.25, cfg.aiAggression * diffCfg.aiAggressionMult);
+    const blockChance = Math.min(0.82, cfg.aiBlockChance * diffCfg.aiBlockMult);
+    const comboChance = Math.min(0.92, cfg.aiComboChance * diffCfg.aiComboMult);
 
     const inp: InputState = { ...EMPTY_INPUT };
 

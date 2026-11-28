@@ -1111,14 +1111,10 @@ export const FightArena: React.FC<FightArenaProps> = ({
                     </span>
                     <span
                       className={`text-[11px] font-semibold shrink-0 ${
-                        p1Profile.isBoss
-                          ? 'text-amber-300'
-                          : p1Profile.team === 'HERO'
-                          ? 'text-sky-400'
-                          : 'text-rose-400'
+                        p1Profile.team === 'HERO' ? 'text-sky-400' : 'text-rose-400'
                       }`}
                     >
-                      {p1Profile.isBoss ? 'BOSS' : p1Profile.team === 'HERO' ? 'HERO' : 'VILLAIN'}
+                      {p1Profile.team === 'HERO' ? 'HERO' : 'VILLAIN'}
                     </span>
                     {p1LowHpAwakened && (
                       <span
@@ -1346,21 +1342,13 @@ export const FightArena: React.FC<FightArenaProps> = ({
                       className={`text-[11px] font-semibold shrink-0 ${
                         mode === 'VS_P2'
                           ? 'text-sky-400'
-                          : activeP2.isBoss
-                          ? 'text-amber-300 font-bold'
                           : activeP2.team === 'HERO'
                           ? 'text-sky-400'
                           : 'text-rose-400'
                       }`}
                     >
                       {mode === 'VS_P2'
-                        ? activeP2.isBoss
-                          ? 'P2 · BOSS'
-                          : 'P2 · FRIEND'
-                        : mode === 'BOSS_FIGHT'
-                        ? 'ULTIMATE BOSS · ARMORED'
-                        : activeP2.isBoss
-                        ? 'FINAL BOSS · ARMORED'
+                        ? 'P2 · FRIEND'
                         : activeP2.team === 'HERO'
                         ? 'HERO'
                         : 'VILLAIN'}
@@ -2609,8 +2597,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
               Match Paused
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              {mode === 'BOSS_FIGHT' ? `Boss Phase ${hud.roundNumber}` : `Round ${hud.roundNumber}`} ·{' '}
-              {hud.roundName} · {DIFFICULTY_CONFIGS[difficulty].label} Stage — {p1Profile.name} vs{' '}
+              Round {hud.roundNumber} · {hud.roundName} · {DIFFICULTY_CONFIGS[difficulty].label} Stage — {p1Profile.name} vs{' '}
               {activeP2.name}
             </p>
 
@@ -2747,10 +2734,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
             >
               <div className="text-center">
                 <p className="text-xs font-semibold tracking-[0.2em] uppercase text-amber-400">
-                  {mode === 'BOSS_FIGHT'
-                    ? 'Ultimate Boss Fight Complete'
-                    : '3-Round Tournament Complete'}{' '}
-                  · {DIFFICULTY_CONFIGS[difficulty].label} Stage
+                  3-Round Tournament Complete · {DIFFICULTY_CONFIGS[difficulty].label} Stage
                 </p>
                 <h2
                   className={`font-display text-5xl md:text-6xl font-black tracking-wider uppercase mt-1 leading-none ${
@@ -2761,10 +2745,6 @@ export const FightArena: React.FC<FightArenaProps> = ({
                     ? overallWinner === 'p1'
                       ? 'Player 1 Wins!'
                       : 'Player 2 (Friend) Wins!'
-                    : mode === 'BOSS_FIGHT'
-                    ? overallWinner === 'p1'
-                      ? 'Boss Conquered!'
-                      : 'Boss Madara Prevails!'
                     : overallWinner === 'p1'
                     ? 'You Are Win!'
                     : 'You Lose!'}
@@ -2774,10 +2754,6 @@ export const FightArena: React.FC<FightArenaProps> = ({
                     ? overallWinner === 'p1'
                       ? `Player 1 (${p1Profile.name}) defeated Player 2 / Friend (${activeP2.name}) (${hud.p1Wins}–${hud.p2Wins})`
                       : `Player 2 / Friend (${activeP2.name}) defeated Player 1 (${p1Profile.name}) (${hud.p2Wins}–${hud.p1Wins})`
-                    : mode === 'BOSS_FIGHT'
-                    ? overallWinner === 'p1'
-                      ? `${p1Profile.name} defeated Ultimate Boss ${activeP2.name} (${hud.p1Wins}–${hud.p2Wins})`
-                      : `Ultimate Boss ${activeP2.name} defeated ${p1Profile.name} (${hud.p2Wins}–${hud.p1Wins})`
                     : overallWinner === 'p1'
                     ? `${p1Profile.name} (${p1Profile.team === 'HERO' ? 'Heroes Team' : 'Villains Team'}) defeated ${activeP2.name} (${hud.p1Wins}–${hud.p2Wins})`
                     : `${activeP2.name} (${activeP2.team === 'HERO' ? 'Heroes Team' : 'Villains Team'}) defeated ${p1Profile.name} (${hud.p2Wins}–${hud.p1Wins})`}
@@ -2955,8 +2931,6 @@ export const FightArena: React.FC<FightArenaProps> = ({
                         ? 'Player 1 (You)'
                         : mode === 'VS_P2'
                         ? 'Player 2 (Friend)'
-                        : mode === 'BOSS_FIGHT'
-                        ? 'Ultimate Boss'
                         : 'Rival CPU'}
                     </div>
                   </div>
@@ -2980,8 +2954,6 @@ export const FightArena: React.FC<FightArenaProps> = ({
                       {overallWinner === 'p1'
                         ? mode === 'VS_P2'
                           ? 'Player 2 (Friend)'
-                          : mode === 'BOSS_FIGHT'
-                          ? 'Ultimate Boss'
                           : 'Rival CPU'
                         : 'Player 1 (You)'}
                     </div>
@@ -2996,7 +2968,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
                     Fight Performance Summary · {p1Profile.name}
                   </h3>
                   <span className="text-[11px] font-mono-num text-slate-400">
-                    vs {activeP2.name} ({mode === 'VS_P2' ? 'Friend' : mode === 'BOSS_FIGHT' ? 'Boss' : 'CPU'})
+                    vs {activeP2.name} ({mode === 'VS_P2' ? 'Friend' : 'CPU'})
                   </span>
                 </div>
 
@@ -3056,7 +3028,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
                     <div className="mt-1 flex items-center justify-between text-[11px] font-mono-num text-slate-400">
                       <span>Best Chain</span>
                       <span>
-                        {mode === 'VS_P2' ? 'P2' : mode === 'BOSS_FIGHT' ? 'Boss' : 'CPU'} {hud.p2MaxCombo} hits
+                        {mode === 'VS_P2' ? 'P2' : 'CPU'} {hud.p2MaxCombo} hits
                       </span>
                     </div>
                   </div>

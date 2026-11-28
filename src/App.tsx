@@ -187,16 +187,14 @@ export default function App() {
           onStart={(initialMode) => {
             const nextMode = initialMode ?? mode;
             if (initialMode) setMode(initialMode);
-            if (nextMode === 'BOSS_FIGHT') {
-              setP2Id('madara');
-            } else if (nextMode === 'VS_CPU') {
+            if (nextMode === 'VS_CPU') {
               setP2Id((prevP2Id) => pickCpuRivalForPlayer(p1Id, [prevP2Id]).id);
             }
             setScreen('SELECT');
           }}
           onQuickFight={(selectedP1, selectedP2, quickMode = 'VS_CPU') => {
             setP1Id(selectedP1);
-            setP2Id(quickMode === 'BOSS_FIGHT' ? 'madara' : selectedP2);
+            setP2Id(selectedP2);
             setMode(quickMode);
             if (stageMode === 'random') {
               handleRollRandomStage();
@@ -258,9 +256,7 @@ export default function App() {
           onMatchComplete={handleRecordMatch}
           onRotateCpuRival={handleRotateCpuRival}
           onChangeFighters={() => {
-            if (mode === 'BOSS_FIGHT') {
-              setP2Id('madara');
-            } else if (mode === 'VS_CPU') {
+            if (mode === 'VS_CPU') {
               setP2Id((prevP2Id) => pickCpuRivalForPlayer(p1Id, [prevP2Id]).id);
             }
             setScreen('SELECT');
