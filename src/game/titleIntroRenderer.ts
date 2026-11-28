@@ -80,6 +80,7 @@ function makeActor(
     tauntCooldown: 0,
     tauntUseCount: 0,
     kamuiPhaseTimer: 0,
+    awakenedSfxPlayed: false,
     afterimages: [],
   };
 }

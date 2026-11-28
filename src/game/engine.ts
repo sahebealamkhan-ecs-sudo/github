@@ -98,6 +98,7 @@ export interface FighterEntity {
   tauntCooldown: number;
   tauntUseCount: number;
   kamuiPhaseTimer: number;
+  awakenedSfxPlayed: boolean;
   afterimages: Array<{ x: number; y: number; facing: 1 | -1; alpha: number; state: ActionState }>;
 }
 
@@ -488,6 +489,7 @@ export class FightSimulation {
       tauntCooldown: 0,
       tauntUseCount: 0,
       kamuiPhaseTimer: 0,
+      awakenedSfxPlayed: false,
       afterimages: [],
     };
   }
@@ -627,6 +629,7 @@ export class FightSimulation {
     f.bufferTimer = 0;
     f.tauntCooldown = 0;
     f.kamuiPhaseTimer = 0;
+    f.awakenedSfxPlayed = false;
     f.afterimages = [];
   }
 
@@ -1047,7 +1050,7 @@ export class FightSimulation {
       f.stateDuration = 0.2;
       f.dashDir = inp.dashRight ? 1 : -1;
       f.vx = f.dashDir * 680 * f.profile.speedFactor;
-      soundEngine.playWhoosh(false);
+      soundEngine.playDashStep();
       this.spawnDust(f.x, GROUND_Y, -f.dashDir);
       return;
     }
@@ -1073,7 +1076,7 @@ export class FightSimulation {
       f.state = 'jump';
       f.vy = -740;
       f.stateTimer = 0;
-      soundEngine.playWhoosh(false);
+      soundEngine.playJump();
       this.spawnDust(f.x, GROUND_Y, 0);
       return;
     }
@@ -1191,6 +1194,7 @@ export class FightSimulation {
     if (prevRage < MAX_RAGE && f.rage >= MAX_RAGE) {
       this.spawnCallout(f.x, f.y - 182, 'SPECIAL 100%!', '#facc15', 1.2);
       this.spawnRing(f.x, f.y - 78, '#facc15', 22);
+      soundEngine.playMaxPowerReady();
     }
 
     const taunt = getCharacterTaunt(f.profile.id);
@@ -1237,13 +1241,16 @@ export class FightSimulation {
           f.stateDuration = 0.36;
           f.vx *= 0.35;
           this.shakeIntensity = Math.max(this.shakeIntensity, 6);
+          soundEngine.playLand(true);
         } else {
           f.state = 'idle';
           f.stateTimer = 0;
+          if (impactVy > 120) soundEngine.playLand(false);
         }
       } else {
         if (impactVy > 280) {
           this.spawnDust(f.x, GROUND_Y, 0);
+          soundEngine.playLand(false);
         }
         if (f.state === 'jump') {
           f.state = 'idle';
@@ -1418,6 +1425,7 @@ export class FightSimulation {
     };
     this.projectiles.push(proj);
     this.spawnRing(proj.x, proj.y, proj.color, isRage ? 26 : 12);
+    soundEngine.playProjectileLaunch(proj.kind, isRage);
   }
 
   private checkMeleeClashes() {
@@ -1726,6 +1734,7 @@ export class FightSimulation {
 
     defender.hp = Math.max(0, defender.hp - finalDamage);
     defender.hitFlashTimer = 0.11;
+    this.triggerLowHpAwakeningSfx(defender);
 
     // Super Meter gain: balanced meter buildup proportional to damage dealt or taken
     const prevAttackerSuper = attacker.rage;
@@ -1758,7 +1767,7 @@ export class FightSimulation {
         defender.slot === 'p1' ? '#fde047' : '#fb7185',
         1.15
       );
-      if (defender.slot === 'p1') soundEngine.playMenuClick(true);
+      if (defender.slot === 'p1') soundEngine.playMaxPowerReady();
     }
 
     if (isGuarding) {
@@ -1771,7 +1780,7 @@ export class FightSimulation {
           attacker.slot === 'p1' ? '#fde047' : '#fb7185',
           1.15
         );
-        if (attacker.slot === 'p1') soundEngine.playMenuClick(true);
+        if (attacker.slot === 'p1') soundEngine.playMaxPowerReady();
       }
       defender.vx = attacker.facing * (def.knockbackX * 0.55);
       this.hitstopTimer = 0.028;
@@ -1821,7 +1830,7 @@ export class FightSimulation {
         attacker.slot === 'p1' ? '#fde047' : '#fb7185',
         1.2
       );
-      if (attacker.slot === 'p1') soundEngine.playMenuClick(true);
+      if (attacker.slot === 'p1') soundEngine.playMaxPowerReady();
     }
 
     // Interrupt defender's active combo streak on getting hit
@@ -1885,6 +1894,14 @@ export class FightSimulation {
     } else if (attacker.comboCount >= 3) {
       this.spawnCallout(defender.x, defender.y - 150, `${attacker.comboCount} HIT!`, '#fbbf24', 1.15);
     }
+  }
+
+  private triggerLowHpAwakeningSfx(f: FighterEntity) {
+    if (f.awakenedSfxPlayed || f.hp <= 0 || f.hp / f.maxHp > 0.3) return;
+    f.awakenedSfxPlayed = true;
+    this.spawnRing(f.x, f.y - 82, f.profile.palette.aura, 26);
+    this.spawnSparks(f.x, f.y - 82, f.profile.palette.beamCore, 16);
+    soundEngine.playAwakeningSurge(f.profile.id);
   }
 
   private updateStageHazards(dt: number) {
@@ -2050,6 +2067,7 @@ export class FightSimulation {
           f.hp = Math.max(0, f.hp - dmg);
           f.hitFlashTimer = 0.11;
           f.rage = Math.min(MAX_RAGE, f.rage + (isGuarding ? 4 : 8));
+          this.triggerLowHpAwakeningSfx(f);
 
           const pushDir: 1 | -1 = f.x >= h.x ? 1 : -1;
           if (isGuarding) {

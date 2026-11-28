@@ -294,6 +294,220 @@ class SoundEngine {
     this.playNoise(heavy ? 0.16 : 0.09, heavy ? 520 : 980, heavy ? 0.2 : 0.12, 'bandpass');
   }
 
+  /** Anime flash-step / Shunpo dash burst */
+  public playDashStep() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const zip = ctx.createOscillator();
+    const zipGain = ctx.createGain();
+    zip.type = 'triangle';
+    zip.frequency.setValueAtTime(680, now);
+    zip.frequency.exponentialRampToValueAtTime(140, now + 0.12);
+    zipGain.gain.setValueAtTime(0.001, now);
+    zipGain.gain.linearRampToValueAtTime(0.16, now + 0.012);
+    zipGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    zip.connect(zipGain);
+    zipGain.connect(ctx.destination);
+    zip.start(now);
+    zip.stop(now + 0.14);
+
+    this.playNoise(0.11, 2200, 0.18, 'highpass');
+  }
+
+  /** Springy martial arts jump takeoff */
+  public playJump() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(175, now);
+    osc.frequency.exponentialRampToValueAtTime(480, now + 0.13);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.15);
+
+    this.playNoise(0.09, 1350, 0.11, 'bandpass');
+  }
+
+  /** Ground landing thud or heavy knockdown slam */
+  public playLand(heavySlam = false) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const thud = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(heavySlam ? 135 : 95, now);
+    thud.frequency.exponentialRampToValueAtTime(heavySlam ? 28 : 42, now + (heavySlam ? 0.24 : 0.09));
+    thudGain.gain.setValueAtTime(0.001, now);
+    thudGain.gain.linearRampToValueAtTime(heavySlam ? 0.34 : 0.13, now + 0.008);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + (heavySlam ? 0.26 : 0.1));
+    thud.connect(thudGain);
+    thudGain.connect(ctx.destination);
+    thud.start(now);
+    thud.stop(now + (heavySlam ? 0.27 : 0.11));
+
+    this.playNoise(
+      heavySlam ? 0.2 : 0.06,
+      heavySlam ? 420 : 620,
+      heavySlam ? 0.24 : 0.09,
+      'lowpass'
+    );
+  }
+
+  /** Radiant anime ki chime when Super Meter hits 100% */
+  public playMaxPowerReady() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const notes = [587.33, 880.0, 1174.66];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx === 2 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.03, now + idx * 0.045 + 0.26);
+      gain.gain.setValueAtTime(0.0005, now + idx * 0.045);
+      gain.gain.linearRampToValueAtTime(0.11, now + idx * 0.045 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0006, now + idx * 0.045 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.045);
+      osc.stop(now + idx * 0.045 + 0.3);
+    });
+
+    this.playNoise(0.18, 2100, 0.11, 'bandpass');
+  }
+
+  /** Golden Super Saiyan / Low-HP Awakening aura burst (<30% HP) */
+  public playAwakeningSurge(fighterId: FighterId) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const isSaiyan = fighterId === 'goku' || fighterId === 'vegeta' || fighterId === 'gohan' || fighterId === 'trunks';
+
+    // Deep aura ignition boom
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(145, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 0.42);
+    subGain.gain.setValueAtTime(0.001, now);
+    subGain.gain.linearRampToValueAtTime(0.32, now + 0.025);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.46);
+
+    // Rising energy transformation flare
+    const flare = ctx.createOscillator();
+    const flareFilter = ctx.createBiquadFilter();
+    const flareGain = ctx.createGain();
+    flare.type = 'sawtooth';
+    flare.frequency.setValueAtTime(isSaiyan ? 196 : 164.81, now);
+    flare.frequency.exponentialRampToValueAtTime(isSaiyan ? 784 : 622.25, now + 0.36);
+    flareFilter.type = 'bandpass';
+    flareFilter.frequency.setValueAtTime(1450, now);
+    flareGain.gain.setValueAtTime(0.001, now);
+    flareGain.gain.linearRampToValueAtTime(0.14, now + 0.04);
+    flareGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    flare.connect(flareFilter);
+    flareFilter.connect(flareGain);
+    flareGain.connect(ctx.destination);
+    flare.start(now);
+    flare.stop(now + 0.5);
+
+    // Sparkling electric aura crackle + harmonic chord
+    this.playNoise(0.36, 2800, 0.2, 'highpass');
+    [523.25, 783.99, 1046.5].forEach((freq, idx) => {
+      const bell = ctx.createOscillator();
+      const bellGain = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(freq, now + 0.08 + idx * 0.04);
+      bellGain.gain.setValueAtTime(0.0005, now + 0.08 + idx * 0.04);
+      bellGain.gain.linearRampToValueAtTime(0.075, now + 0.1 + idx * 0.04);
+      bellGain.gain.exponentialRampToValueAtTime(0.0006, now + 0.42 + idx * 0.04);
+      bell.connect(bellGain);
+      bellGain.connect(ctx.destination);
+      bell.start(now + 0.08 + idx * 0.04);
+      bell.stop(now + 0.46 + idx * 0.04);
+    });
+  }
+
+  /** Distinct launch sound when ki orbs, crescent slashes, beams, or supernovas fire */
+  public playProjectileLaunch(
+    kind: 'orb' | 'slash' | 'beam' | 'supernova' | 'kamui',
+    isRage = false
+  ) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    if (kind === 'kamui') {
+      this.playKamuiWarp(isRage);
+      return;
+    }
+
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    if (kind === 'slash') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(isRage ? 920 : 760, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + (isRage ? 0.28 : 0.17));
+      filter.type = 'highpass';
+      filter.frequency.setValueAtTime(520, now);
+      this.playNoise(isRage ? 0.24 : 0.14, 2400, isRage ? 0.22 : 0.14, 'highpass');
+    } else if (kind === 'beam') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(360, now);
+      osc.frequency.exponentialRampToValueAtTime(1120, now + 0.12);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.34);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2600, now);
+      this.playNoise(0.28, 1300, 0.2, 'bandpass');
+    } else if (kind === 'supernova') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(540, now + 0.22);
+      osc.frequency.exponentialRampToValueAtTime(90, now + 0.38);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1800, now);
+      this.playNoise(0.32, 720, 0.22, 'lowpass');
+    } else {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(640, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.15);
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1100, now);
+      this.playNoise(0.11, 1500, 0.13, 'bandpass');
+    }
+
+    const dur = isRage ? 0.36 : 0.19;
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(isRage ? 0.22 : 0.14, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
   /** Space-time Kamui vortex distortion sound for Obito Uchiha */
   public playKamuiWarp(heavy = false) {
     const ctx = this.ensureContext();
