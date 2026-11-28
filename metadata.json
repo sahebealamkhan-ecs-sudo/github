@@ -1,0 +1,6 @@
+{
+  "name": "kaif0ai",
+  "description": "Tekken-style 3-round anime martial arts fighting game featuring separate Heroes and Villains teams including Goku, Gojo, Yuji, Sukuna, Frieza, and Madara.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
