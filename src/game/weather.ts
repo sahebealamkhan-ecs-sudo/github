@@ -300,6 +300,122 @@ export function updateWeatherState(
   }
 }
 
+let rainHazeCanvas: HTMLCanvasElement | null = null;
+let snowHazeCanvas: HTMLCanvasElement | null = null;
+let sandHazeCanvas: HTMLCanvasElement | null = null;
+let rainMistCanvas: HTMLCanvasElement | null = null;
+let snowFrostCanvas: HTMLCanvasElement | null = null;
+let sandBandCanvas: HTMLCanvasElement | null = null;
+
+function getRainMistCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (rainMistCanvas) return rainMistCanvas;
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 360;
+  const g = c.getContext('2d');
+  if (g) {
+    const mist = g.createLinearGradient(0, 0, 0, 360);
+    mist.addColorStop(0, 'rgba(15, 23, 42, 0)');
+    mist.addColorStop(0.6, 'rgba(56, 189, 248, 0.14)');
+    mist.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    g.fillStyle = mist;
+    g.fillRect(0, 0, 4, 360);
+  }
+  rainMistCanvas = c;
+  return c;
+}
+
+function getSnowFrostCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (snowFrostCanvas) return snowFrostCanvas;
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 380;
+  const g = c.getContext('2d');
+  if (g) {
+    const frost = g.createLinearGradient(0, 0, 0, 380);
+    frost.addColorStop(0, 'rgba(224, 242, 254, 0)');
+    frost.addColorStop(0.55, 'rgba(224, 242, 254, 0.16)');
+    frost.addColorStop(1, 'rgba(186, 230, 253, 0.08)');
+    g.fillStyle = frost;
+    g.fillRect(0, 0, 4, 380);
+  }
+  snowFrostCanvas = c;
+  return c;
+}
+
+function getSandBandCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (sandBandCanvas) return sandBandCanvas;
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 110;
+  const g = c.getContext('2d');
+  if (g) {
+    const grad = g.createLinearGradient(0, 0, 0, 110);
+    grad.addColorStop(0, 'rgba(180, 95, 28, 0)');
+    grad.addColorStop(0.5, 'rgba(217, 119, 6, 0.22)');
+    grad.addColorStop(1, 'rgba(146, 64, 14, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 4, 110);
+  }
+  sandBandCanvas = c;
+  return c;
+}
+
+function getWeatherFrontHaze(kind: 'rain' | 'snow' | 'sandstorm'): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (kind === 'rain') {
+    if (rainHazeCanvas) return rainHazeCanvas;
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 256;
+    const g = c.getContext('2d');
+    if (g) {
+      const haze = g.createLinearGradient(0, 0, 0, 256);
+      haze.addColorStop(0, 'rgba(12, 24, 44, 0.22)');
+      haze.addColorStop(0.6, 'rgba(18, 34, 58, 0.14)');
+      haze.addColorStop(1, 'rgba(10, 18, 32, 0.22)');
+      g.fillStyle = haze;
+      g.fillRect(0, 0, 16, 256);
+    }
+    rainHazeCanvas = c;
+    return c;
+  }
+  if (kind === 'snow') {
+    if (snowHazeCanvas) return snowHazeCanvas;
+    const c = document.createElement('canvas');
+    c.width = 320;
+    c.height = 180;
+    const g = c.getContext('2d');
+    if (g) {
+      const haze = g.createRadialGradient(160, 81, 58, 160, 90, 230);
+      haze.addColorStop(0, 'rgba(226, 240, 255, 0.08)');
+      haze.addColorStop(1, 'rgba(210, 232, 255, 0.22)');
+      g.fillStyle = haze;
+      g.fillRect(0, 0, 320, 180);
+    }
+    snowHazeCanvas = c;
+    return c;
+  }
+  if (sandHazeCanvas) return sandHazeCanvas;
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 144;
+  const g = c.getContext('2d');
+  if (g) {
+    const haze = g.createLinearGradient(256, 0, 0, 144);
+    haze.addColorStop(0, 'rgba(180, 98, 28, 0.28)');
+    haze.addColorStop(0.55, 'rgba(154, 82, 24, 0.2)');
+    haze.addColorStop(1, 'rgba(120, 56, 16, 0.26)');
+    g.fillStyle = haze;
+    g.fillRect(0, 0, 256, 144);
+  }
+  sandHazeCanvas = c;
+  return c;
+}
+
 export function drawWeatherBackLayer(
   ctx: CanvasRenderingContext2D,
   state: WeatherState,
@@ -311,44 +427,40 @@ export function drawWeatherBackLayer(
   const t = state.intensity;
 
   if (state.kind === 'sandstorm') {
-    // Sweeping low desert dust bands behind the fighters
-    for (let i = 0; i < 3; i++) {
-      const bandY = 390 + i * 74 + Math.sin(elapsedTime * 1.1 + i) * 14;
-      const grad = ctx.createLinearGradient(0, bandY - 55, 0, bandY + 55);
-      grad.addColorStop(0, 'rgba(180, 95, 28, 0)');
-      grad.addColorStop(0.5, `rgba(217, 119, 6, ${0.07 + t * 0.11})`);
-      grad.addColorStop(1, 'rgba(146, 64, 14, 0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(-100, bandY - 55, WORLD_W + 200, 110);
+    const band = getSandBandCanvas();
+    if (band) {
+      ctx.globalAlpha = 0.35 + t * 0.55;
+      for (let i = 0; i < 3; i++) {
+        const bandY = 390 + i * 74 + Math.sin(elapsedTime * 1.1 + i) * 14;
+        ctx.drawImage(band, -100, bandY - 55, WORLD_W + 200, 110);
+      }
     }
   } else if (state.kind === 'rain') {
-    // Cool storm mist hovering near the horizon
-    const mist = ctx.createLinearGradient(0, 260, 0, GROUND_Y + 40);
-    mist.addColorStop(0, 'rgba(15, 23, 42, 0)');
-    mist.addColorStop(0.6, `rgba(56, 189, 248, ${0.03 + t * 0.07})`);
-    mist.addColorStop(1, 'rgba(15, 23, 42, 0)');
-    ctx.fillStyle = mist;
-    ctx.fillRect(-100, 260, WORLD_W + 200, GROUND_Y - 220);
+    const mist = getRainMistCanvas();
+    if (mist) {
+      ctx.globalAlpha = 0.3 + t * 0.65;
+      ctx.drawImage(mist, -100, 260, WORLD_W + 200, GROUND_Y - 220);
+    }
   } else if (state.kind === 'snow') {
-    // Soft winter frost veil near ground & ridge
-    const frost = ctx.createLinearGradient(0, 340, 0, WORLD_H);
-    frost.addColorStop(0, 'rgba(224, 242, 254, 0)');
-    frost.addColorStop(0.55, `rgba(224, 242, 254, ${0.04 + t * 0.08})`);
-    frost.addColorStop(1, 'rgba(186, 230, 253, 0.06)');
-    ctx.fillStyle = frost;
-    ctx.fillRect(-100, 340, WORLD_W + 200, WORLD_H - 340);
+    const frost = getSnowFrostCanvas();
+    if (frost) {
+      ctx.globalAlpha = 0.35 + t * 0.6;
+      ctx.drawImage(frost, -100, 340, WORLD_W + 200, WORLD_H - 340);
+    }
   }
 
-  // Ground rain splash ripples
+  // Ground rain splash ripples (batched into a single stroke)
   if (state.kind === 'rain' && state.splashes.length > 0) {
     ctx.strokeStyle = '#bae6fd';
     ctx.lineWidth = 1.3;
-    for (const s of state.splashes) {
-      ctx.globalAlpha = s.alpha;
-      ctx.beginPath();
+    ctx.globalAlpha = 0.42;
+    ctx.beginPath();
+    for (let i = 0; i < state.splashes.length; i++) {
+      const s = state.splashes[i];
+      ctx.moveTo(s.x + s.radius, s.y);
       ctx.ellipse(s.x, s.y, s.radius, s.radius * 0.3, 0, 0, Math.PI * 2);
-      ctx.stroke();
     }
+    ctx.stroke();
   }
 
   ctx.restore();
@@ -362,38 +474,17 @@ export function drawWeatherFrontLayer(
   ctx.save();
   const t = state.intensity;
 
-  // 1. Subtle screen-space atmospheric clarity veil (scales with intensity)
-  if (state.kind === 'rain') {
-    const haze = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-    haze.addColorStop(0, `rgba(12, 24, 44, ${0.06 + t * 0.12})`);
-    haze.addColorStop(0.6, `rgba(18, 34, 58, ${0.03 + t * 0.08})`);
-    haze.addColorStop(1, `rgba(10, 18, 32, ${0.08 + t * 0.1})`);
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-  } else if (state.kind === 'snow') {
-    const haze = ctx.createRadialGradient(
-      WORLD_W * 0.5,
-      WORLD_H * 0.45,
-      WORLD_W * 0.18,
-      WORLD_W * 0.5,
-      WORLD_H * 0.5,
-      WORLD_W * 0.72
-    );
-    haze.addColorStop(0, `rgba(226, 240, 255, ${0.02 + t * 0.05})`);
-    haze.addColorStop(1, `rgba(210, 232, 255, ${0.07 + t * 0.12})`);
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-  } else if (state.kind === 'sandstorm') {
-    const pulse = 0.02 * Math.sin(elapsedTime * 1.9);
-    const haze = ctx.createLinearGradient(WORLD_W, 0, 0, WORLD_H);
-    haze.addColorStop(0, `rgba(180, 98, 28, ${0.09 + t * 0.15 + pulse})`);
-    haze.addColorStop(0.55, `rgba(154, 82, 24, ${0.06 + t * 0.12})`);
-    haze.addColorStop(1, `rgba(120, 56, 16, ${0.1 + t * 0.14})`);
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  // 1. Cached screen-space atmospheric clarity veil (scales alpha with intensity)
+  if (state.kind === 'rain' || state.kind === 'snow' || state.kind === 'sandstorm') {
+    const hazeCanvas = getWeatherFrontHaze(state.kind);
+    if (hazeCanvas) {
+      const pulse = state.kind === 'sandstorm' ? 0.06 * Math.sin(elapsedTime * 1.9) : 0;
+      ctx.globalAlpha = Math.max(0.18, Math.min(0.95, 0.32 + t * 0.58 + pulse));
+      ctx.drawImage(hazeCanvas, 0, 0, WORLD_W, WORLD_H);
+    }
   }
 
-  // 2. Active Weather Particles (Rain streaks, Snowflakes, Sandstorm grit)
+  // 2. Active Weather Particles (batched into 2-3 draw calls instead of 150)
   const activeCount =
     state.kind === 'clear'
       ? 14
@@ -401,49 +492,109 @@ export function drawWeatherFrontLayer(
 
   if (state.kind === 'rain') {
     ctx.lineCap = 'round';
+    const windDx = state.windX * 145;
+    // Far rain streaks
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 1.45;
+    ctx.globalAlpha = 0.38 + t * 0.24;
+    ctx.beginPath();
     for (let i = 0; i < activeCount; i++) {
       const p = state.particles[i];
-      const dx = (p.vx + state.windX * 145) * 0.022;
+      if (p.depth > 0.75) continue;
+      const dx = (p.vx + windDx) * 0.022;
       const dy = p.vy * 0.022;
-      ctx.globalAlpha = p.alpha * (0.65 + t * 0.45);
-      ctx.strokeStyle = p.depth > 0.75 ? '#e0f2fe' : '#7dd3fc';
-      ctx.lineWidth = p.size;
-      ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(p.x - dx, p.y - dy);
-      ctx.stroke();
     }
-  } else if (state.kind === 'snow') {
+    ctx.stroke();
+
+    // Near rain streaks
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 2.0;
+    ctx.globalAlpha = 0.56 + t * 0.28;
+    ctx.beginPath();
     for (let i = 0; i < activeCount; i++) {
       const p = state.particles[i];
-      ctx.globalAlpha = p.alpha * (0.65 + t * 0.4);
-      ctx.fillStyle = p.depth > 0.78 ? '#ffffff' : '#e0f2fe';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (p.depth <= 0.75) continue;
+      const dx = (p.vx + windDx) * 0.022;
+      const dy = p.vy * 0.022;
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - dx, p.y - dy);
     }
+    ctx.stroke();
+  } else if (state.kind === 'snow') {
+    // Far snowflakes
+    ctx.fillStyle = '#e0f2fe';
+    ctx.globalAlpha = 0.45 + t * 0.25;
+    ctx.beginPath();
+    for (let i = 0; i < activeCount; i++) {
+      const p = state.particles[i];
+      if (p.depth > 0.78) continue;
+      ctx.moveTo(p.x + p.size, p.y);
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    }
+    ctx.fill();
+
+    // Near snowflakes
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.7 + t * 0.25;
+    ctx.beginPath();
+    for (let i = 0; i < activeCount; i++) {
+      const p = state.particles[i];
+      if (p.depth <= 0.78) continue;
+      ctx.moveTo(p.x + p.size, p.y);
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    }
+    ctx.fill();
   } else if (state.kind === 'sandstorm') {
     ctx.lineCap = 'round';
+    const lenScale = 0.7 + t * 0.65;
+
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2.0;
+    ctx.globalAlpha = 0.34 + t * 0.26;
+    ctx.beginPath();
     for (let i = 0; i < activeCount; i++) {
       const p = state.particles[i];
-      ctx.globalAlpha = p.alpha * (0.6 + t * 0.5);
-      ctx.strokeStyle =
-        p.depth > 0.78 ? '#fef08a' : p.depth > 0.55 ? '#fbbf24' : '#d97706';
-      ctx.lineWidth = p.size;
-      ctx.beginPath();
+      if (p.depth > 0.55) continue;
       ctx.moveTo(p.x, p.y);
-      ctx.lineTo(p.x + p.length * (0.7 + t * 0.65), p.y - p.vy * 0.03);
-      ctx.stroke();
+      ctx.lineTo(p.x + p.length * lenScale, p.y - p.vy * 0.03);
     }
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.7;
+    ctx.globalAlpha = 0.46 + t * 0.28;
+    ctx.beginPath();
+    for (let i = 0; i < activeCount; i++) {
+      const p = state.particles[i];
+      if (p.depth <= 0.55 || p.depth > 0.78) continue;
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + p.length * lenScale, p.y - p.vy * 0.03);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 3.4;
+    ctx.globalAlpha = 0.62 + t * 0.28;
+    ctx.beginPath();
+    for (let i = 0; i < activeCount; i++) {
+      const p = state.particles[i];
+      if (p.depth <= 0.78) continue;
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + p.length * lenScale, p.y - p.vy * 0.03);
+    }
+    ctx.stroke();
   } else {
     ctx.fillStyle = '#fef3c7';
+    ctx.globalAlpha = 0.24;
+    ctx.beginPath();
     for (let i = 0; i < activeCount; i++) {
       const p = state.particles[i];
-      ctx.globalAlpha = p.alpha;
-      ctx.beginPath();
+      ctx.moveTo(p.x + p.size, p.y);
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
     }
+    ctx.fill();
   }
 
   ctx.restore();

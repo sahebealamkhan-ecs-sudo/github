@@ -2,6 +2,18 @@ export type TeamCategory = 'HERO' | 'VILLAIN';
 
 export type GameMode = 'VS_CPU' | 'VS_P2';
 
+export type GokuForm = 'ssj1' | 'ssj2' | 'infinity';
+
+export function getGokuFormForRound(roundNumber: 1 | 2 | 3): GokuForm {
+  if (roundNumber === 1) return 'ssj1';
+  if (roundNumber === 2) return 'ssj2';
+  return 'infinity';
+}
+
+export function isDragonBallFighter(profile: FighterProfile): boolean {
+  return profile.anime.toLowerCase().includes('dragon ball');
+}
+
 export type DifficultyLevel = 'EASY' | 'MEDIUM' | 'HARD';
 
 export interface DifficultyConfig {
@@ -198,8 +210,8 @@ export const ROUNDS: readonly RoundConfig[] = [
   },
   {
     roundNumber: 3,
-    name: 'Last Round',
-    subtitle: 'Round 3 · Final Showdown',
+    name: 'Infinity Round',
+    subtitle: 'Round 3 · Infinity Surge',
     stageKey: 'eclipse',
     aiAggression: 0.94,
     aiBlockChance: 0.48,

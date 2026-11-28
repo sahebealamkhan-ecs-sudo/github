@@ -213,14 +213,35 @@ export function pickRandomStageTheme(excludeId?: StageThemeId): StageThemeId {
   return pick ? pick.id : 'training_dojo';
 }
 
-export function drawThemedBackdrop(
+const STAGE_PAD_X = 60;
+const STAGE_PAD_Y = 40;
+const STAGE_CACHE_W = WORLD_W + STAGE_PAD_X * 2;
+const STAGE_CACHE_H = WORLD_H + STAGE_PAD_Y * 2;
+const FLOOR_TOP_Y = GROUND_Y - 14;
+const FLOOR_CACHE_H = WORLD_H - FLOOR_TOP_Y + 60;
+
+interface CachedStageLayer {
+  key: string;
+  canvas: HTMLCanvasElement;
+}
+
+let backdropCache: CachedStageLayer | null = null;
+let floorCache: CachedStageLayer | null = null;
+
+function isImgReady(img: HTMLImageElement | null): img is HTMLImageElement {
+  return Boolean(img && img.complete && img.naturalWidth > 0);
+}
+
+function renderStaticBackdropToCanvas(
   ctx: CanvasRenderingContext2D,
   theme: StageThemeId,
   isEclipseRound: boolean,
-  time: number,
   templeImg: HTMLImageElement | null,
   eclipseImg: HTMLImageElement | null
 ) {
+  ctx.save();
+  ctx.translate(STAGE_PAD_X, STAGE_PAD_Y);
+
   // Base sky / interior gradient per stage theme
   const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H);
   if (theme === 'tournament_of_power') {
@@ -266,14 +287,13 @@ export function drawThemedBackdrop(
     sky.addColorStop(0.55, isEclipseRound ? '#240b38' : '#180d36');
     sky.addColorStop(1, '#05050d');
   } else {
-    // astral_citadel
     sky.addColorStop(0, '#090616');
     sky.addColorStop(0.54, isEclipseRound ? '#3f0c20' : '#1e113a');
     sky.addColorStop(1, '#080711');
   }
 
   ctx.fillStyle = sky;
-  ctx.fillRect(-40, -30, WORLD_W + 80, WORLD_H + 60);
+  ctx.fillRect(-STAGE_PAD_X, -STAGE_PAD_Y, STAGE_CACHE_W, STAGE_CACHE_H);
 
   // Subtle atmospheric texture blending from bundled high-res stage art where fitting
   const baseTex =
@@ -282,7 +302,7 @@ export function drawThemedBackdrop(
       : theme === 'cosmic_arena' || theme === 'rocky_wasteland' || theme === 'tournament_of_power'
       ? null
       : eclipseImg;
-  if (baseTex && baseTex.complete && baseTex.naturalWidth > 0) {
+  if (isImgReady(baseTex)) {
     ctx.save();
     ctx.globalAlpha =
       theme === 'dojo'
@@ -296,11 +316,9 @@ export function drawThemedBackdrop(
     ctx.restore();
   }
 
-  // Theme-specific architectural landmarks & sky phenomena
+  // Static architectural landmarks & backgrounds
   if (theme === 'tournament_of_power') {
-    // World of Void: Swirling green-violet Null Realm aurora, Central Sundial Pillar, floating Universe bleachers & shattered Kachi-Katchin blocks
     ctx.save();
-    // World of Void emerald-violet nebula vortex
     ctx.globalCompositeOperation = 'lighter';
     const voidGlow = ctx.createRadialGradient(640, 210, 30, 640, 210, 560);
     voidGlow.addColorStop(0, isEclipseRound ? 'rgba(244, 63, 94, 0.34)' : 'rgba(16, 185, 129, 0.32)');
@@ -311,18 +329,6 @@ export function drawThemedBackdrop(
     ctx.ellipse(640, 210, 560, 290, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rotating Null Realm cosmic clockwork halos behind center sundial
-    ctx.strokeStyle = isEclipseRound ? 'rgba(251, 113, 133, 0.28)' : 'rgba(52, 211, 153, 0.28)';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.ellipse(640, 170, 360, 88, 0, time * 0.18, time * 0.18 + Math.PI * 1.4);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.24)';
-    ctx.beginPath();
-    ctx.ellipse(640, 170, 290, 66, 0, -time * 0.22, -time * 0.22 + Math.PI * 1.35);
-    ctx.stroke();
-
-    // Distant floating God / Zeno spectator ring & glowing universe orbs
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)';
@@ -332,17 +338,7 @@ export function drawThemedBackdrop(
     ctx.fill();
     ctx.stroke();
 
-    for (let i = -3; i <= 3; i++) {
-      if (i === 0) continue;
-      const gx = 640 + i * 54;
-      const gy = 122 + Math.sin(time * 2 + i) * 3;
-      ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#facc15';
-      ctx.beginPath();
-      ctx.arc(gx, gy, 5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Iconic Central Tournament Sundial Pillar rising from arena horizon
+    // Central Tournament Sundial Pillar
     const pillarGrad = ctx.createLinearGradient(585, 190, 695, GROUND_Y);
     pillarGrad.addColorStop(0, '#0f3f3a');
     pillarGrad.addColorStop(0.5, '#0b2229');
@@ -360,7 +356,6 @@ export function drawThemedBackdrop(
     ctx.lineWidth = 2.5;
     ctx.strokeRect(616, 255, 48, GROUND_Y - 265);
 
-    // Rising vertical energy beam along the Sundial Pillar
     ctx.globalCompositeOperation = 'lighter';
     const sunBeam = ctx.createLinearGradient(640, GROUND_Y, 640, 60);
     sunBeam.addColorStop(0, isEclipseRound ? 'rgba(244, 63, 94, 0.5)' : 'rgba(16, 185, 129, 0.55)');
@@ -369,35 +364,31 @@ export function drawThemedBackdrop(
     ctx.fillStyle = sunBeam;
     ctx.fillRect(626, 60, 28, GROUND_Y - 60);
 
-    // Shattered perimeter Kachi-Katchin arena ruins & floating emerald stone blocks
+    // Grounded static perimeter Kachi-Katchin ruins
     ctx.globalCompositeOperation = 'source-over';
-    const pillars = [
-      { x: 110, w: 64, h: 250, dy: 0 },
-      { x: 245, w: 48, h: 175, dy: Math.sin(time * 1.4) * 9 },
-      { x: 375, w: 42, h: 115, dy: 0 },
-      { x: 905, w: 44, h: 120, dy: 0 },
-      { x: 1035, w: 50, h: 185, dy: Math.cos(time * 1.5) * 9 },
-      { x: 1170, w: 66, h: 260, dy: 0 },
+    const staticPillars = [
+      { x: 110, w: 64, h: 250 },
+      { x: 375, w: 42, h: 115 },
+      { x: 905, w: 44, h: 120 },
+      { x: 1170, w: 66, h: 260 },
     ];
-    for (const p of pillars) {
+    for (const p of staticPillars) {
       ctx.fillStyle = '#0f292e';
       ctx.strokeStyle = 'rgba(52, 211, 153, 0.36)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(p.x - p.w * 0.5, GROUND_Y + p.dy);
-      ctx.lineTo(p.x - p.w * 0.42, GROUND_Y - p.h + p.dy);
-      ctx.lineTo(p.x + p.w * 0.12, GROUND_Y - p.h - 14 + p.dy);
-      ctx.lineTo(p.x + p.w * 0.48, GROUND_Y - p.h + 12 + p.dy);
-      ctx.lineTo(p.x + p.w * 0.52, GROUND_Y + p.dy);
+      ctx.moveTo(p.x - p.w * 0.5, GROUND_Y);
+      ctx.lineTo(p.x - p.w * 0.42, GROUND_Y - p.h);
+      ctx.lineTo(p.x + p.w * 0.12, GROUND_Y - p.h - 14);
+      ctx.lineTo(p.x + p.w * 0.48, GROUND_Y - p.h + 12);
+      ctx.lineTo(p.x + p.w * 0.52, GROUND_Y);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }
     ctx.restore();
   } else if (theme === 'training_dojo') {
-    // Traditional indoor Training Dojo: sunlit shoji paper screens, cedar beams, scroll & wooden training dummies
     ctx.save();
-    // Back timber wainscoting & backlit shoji wall panels
     const wallTop = 105;
     ctx.fillStyle = '#23160e';
     ctx.fillRect(-40, 0, WORLD_W + 80, wallTop);
@@ -407,7 +398,6 @@ export function drawThemedBackdrop(
     const startX = 106;
     for (let i = 0; i < panelCount; i++) {
       const px = startX + i * panelW;
-      // Warm sunlit translucent shoji paper glow
       const shojiGrad = ctx.createLinearGradient(px, wallTop + 18, px, GROUND_Y - 40);
       shojiGrad.addColorStop(0, isEclipseRound ? 'rgba(220, 80, 50, 0.38)' : 'rgba(253, 224, 154, 0.42)');
       shojiGrad.addColorStop(0.65, isEclipseRound ? 'rgba(130, 38, 28, 0.25)' : 'rgba(217, 152, 72, 0.26)');
@@ -415,26 +405,22 @@ export function drawThemedBackdrop(
       ctx.fillStyle = shojiGrad;
       ctx.fillRect(px + 8, wallTop + 14, panelW - 16, GROUND_Y - wallTop - 42);
 
-      // Shoji wood lattice grid
       ctx.strokeStyle = 'rgba(38, 22, 14, 0.72)';
       ctx.lineWidth = 3;
       ctx.strokeRect(px + 8, wallTop + 14, panelW - 16, GROUND_Y - wallTop - 42);
       ctx.lineWidth = 1.6;
+      ctx.beginPath();
       for (let gx = px + 44; gx < px + panelW - 16; gx += 36) {
-        ctx.beginPath();
         ctx.moveTo(gx, wallTop + 14);
         ctx.lineTo(gx, GROUND_Y - 28);
-        ctx.stroke();
       }
       for (let gy = wallTop + 56; gy < GROUND_Y - 36; gy += 48) {
-        ctx.beginPath();
         ctx.moveTo(px + 8, gy);
         ctx.lineTo(px + panelW - 8, gy);
-        ctx.stroke();
       }
+      ctx.stroke();
     }
 
-    // Center calligraphy hanging scroll & martial arts crest
     ctx.fillStyle = '#1b110b';
     ctx.fillRect(584, wallTop + 20, 112, 232);
     ctx.fillStyle = '#f5e6c8';
@@ -451,14 +437,12 @@ export function drawThemedBackdrop(
     ctx.fillStyle = '#78350f';
     ctx.fillText('DOJO', 640, wallTop + 212);
 
-    // Heavy cedar columns & overhead rafters
     ctx.fillStyle = '#180f09';
     for (const px of [98, 452, 828, 1182]) {
       ctx.fillRect(px - 14, 0, 28, GROUND_Y);
     }
     ctx.fillRect(-40, wallTop - 8, WORLD_W + 80, 22);
 
-    // Wooden training post / Wing Chun style sparring dummy flanking edges
     for (const dx of [186, 1094]) {
       ctx.fillStyle = '#3b2314';
       ctx.fillRect(dx - 8, GROUND_Y - 175, 16, 175);
@@ -469,7 +453,6 @@ export function drawThemedBackdrop(
       ctx.fillRect(dx - 24, GROUND_Y - 12, 48, 12);
     }
 
-    // Diagonal sunlit dust shafts
     ctx.globalCompositeOperation = 'lighter';
     for (const bx of [290, 990]) {
       const shaft = ctx.createLinearGradient(bx - 40, wallTop, bx + 110, GROUND_Y);
@@ -486,9 +469,7 @@ export function drawThemedBackdrop(
     }
     ctx.restore();
   } else if (theme === 'rocky_wasteland') {
-    // Dragon Ball style Rocky Wasteland: blazing desert sun, layered canyon mesas & jagged boulders
     ctx.save();
-    // Blazing desert sun / eclipse sun
     const sunGrad = ctx.createRadialGradient(340, 175, 20, 340, 175, 155);
     sunGrad.addColorStop(0, isEclipseRound ? '#fecaca' : '#fef9c3');
     sunGrad.addColorStop(0.35, isEclipseRound ? 'rgba(239, 68, 68, 0.65)' : 'rgba(251, 146, 60, 0.55)');
@@ -498,7 +479,6 @@ export function drawThemedBackdrop(
     ctx.arc(340, 175, 155, 0, Math.PI * 2);
     ctx.fill();
 
-    // Distant canyon mesa ridge
     ctx.fillStyle = isEclipseRound ? '#2c1114' : '#4a2318';
     ctx.beginPath();
     ctx.moveTo(-40, GROUND_Y);
@@ -516,7 +496,6 @@ export function drawThemedBackdrop(
     ctx.closePath();
     ctx.fill();
 
-    // Mid-ground jagged rock spires & fractured canyon crags
     const spires = [
       { x: 95, w: 96, h: 285 },
       { x: 265, w: 72, h: 190 },
@@ -535,7 +514,6 @@ export function drawThemedBackdrop(
       ctx.closePath();
       ctx.fill();
 
-      // Sunlit cliff edge highlight
       ctx.strokeStyle = isEclipseRound ? 'rgba(248, 113, 113, 0.32)' : 'rgba(251, 191, 36, 0.32)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -543,24 +521,9 @@ export function drawThemedBackdrop(
       ctx.lineTo(sp.x - sp.w * 0.05, GROUND_Y - sp.h);
       ctx.stroke();
     }
-
-    // Animated drifting desert dust haze along horizon
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 4; i++) {
-      const dx = ((time * 38 + i * 350) % (WORLD_W + 300)) - 150;
-      const haze = ctx.createRadialGradient(dx, GROUND_Y - 18, 12, dx, GROUND_Y - 18, 165);
-      haze.addColorStop(0, isEclipseRound ? 'rgba(239, 68, 68, 0.14)' : 'rgba(251, 146, 60, 0.18)');
-      haze.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = haze;
-      ctx.beginPath();
-      ctx.ellipse(dx, GROUND_Y - 18, 165, 42, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.restore();
   } else if (theme === 'cosmic_arena') {
-    // Cosmic Arena: deep nebula galaxies, ringed gas giant, twinkling stars & floating astral monoliths
     ctx.save();
-    // Swirling cosmic nebula clouds
     ctx.globalCompositeOperation = 'lighter';
     const neb1 = ctx.createRadialGradient(340, 210, 24, 340, 210, 320);
     neb1.addColorStop(0, 'rgba(34, 211, 238, 0.24)');
@@ -580,20 +543,18 @@ export function drawThemedBackdrop(
     ctx.arc(930, 175, 300, 0, Math.PI * 2);
     ctx.fill();
 
-    // Twinkling dense starfield
+    // Base static background stars (twinkle subset handled per-frame)
     ctx.globalCompositeOperation = 'source-over';
-    for (let i = 0; i < 65; i++) {
+    for (let i = 0; i < 55; i++) {
       const sx = (i * 193 + 37) % WORLD_W;
       const sy = 18 + ((i * 97) % (GROUND_Y - 60));
-      const twinkle = 0.35 + Math.abs(Math.sin(time * 2.1 + i * 0.7)) * 0.65;
-      ctx.globalAlpha = twinkle;
+      ctx.globalAlpha = 0.45 + (i % 4) * 0.12;
       ctx.fillStyle = i % 5 === 0 ? '#67e8f9' : i % 7 === 0 ? '#e9d5ff' : '#ffffff';
       const sz = i % 6 === 0 ? 3 : 2;
       ctx.fillRect(sx, sy, sz, sz);
     }
     ctx.globalAlpha = 1;
 
-    // Ringed cosmic gas planet in upper-right sky
     const px = 960;
     const py = 162;
     const planetGrad = ctx.createRadialGradient(px - 22, py - 24, 12, px, py, 74);
@@ -610,36 +571,8 @@ export function drawThemedBackdrop(
     ctx.beginPath();
     ctx.ellipse(px, py + 4, 132, 24, -0.22, 0, Math.PI * 2);
     ctx.stroke();
-
-    // Rotating celestial orbital halo behind center
-    ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(640, 260, 165, time * 0.25, time * 0.25 + Math.PI * 1.4);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(168, 85, 247, 0.35)';
-    ctx.beginPath();
-    ctx.arc(640, 260, 140, -time * 0.35, -time * 0.35 + Math.PI * 1.25);
-    ctx.stroke();
-
-    // Floating shattered astral monoliths around perimeter
-    for (const ax of [125, 285, 995, 1155]) {
-      const floatY = Math.sin(time * 1.6 + ax) * 14;
-      ctx.fillStyle = '#0f172a';
-      ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(ax, 275 + floatY);
-      ctx.lineTo(ax + 24, 325 + floatY);
-      ctx.lineTo(ax + 8, 395 + floatY);
-      ctx.lineTo(ax - 18, 345 + floatY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
     ctx.restore();
   } else if (theme === 'dojo') {
-    // Glowing moon + traditional pagoda/dojo eaves + warm paper lanterns
     ctx.save();
     const moonGrad = ctx.createRadialGradient(640, 175, 18, 640, 175, 130);
     moonGrad.addColorStop(0, isEclipseRound ? 'rgba(254, 202, 202, 0.92)' : 'rgba(254, 243, 199, 0.9)');
@@ -650,12 +583,10 @@ export function drawThemedBackdrop(
     ctx.arc(640, 175, 130, 0, Math.PI * 2);
     ctx.fill();
 
-    // Dojo pillars & curved roof rafters flanking stage
     ctx.fillStyle = 'rgba(18, 12, 16, 0.85)';
     for (const px of [120, 320, 960, 1160]) {
       ctx.fillRect(px - 12, 120, 24, GROUND_Y - 120);
     }
-    // Sweeping pagoda beam across upper frame
     ctx.beginPath();
     ctx.moveTo(40, 155);
     ctx.quadraticCurveTo(640, 188, WORLD_W - 40, 155);
@@ -663,36 +594,9 @@ export function drawThemedBackdrop(
     ctx.quadraticCurveTo(640, 162, 20, 130);
     ctx.closePath();
     ctx.fill();
-
-    // Glowing paper lanterns swaying gently
-    for (const lx of [220, 440, 840, 1060]) {
-      const sway = Math.sin(time * 2.2 + lx) * 4;
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(lx, 166);
-      ctx.lineTo(lx + sway, 208);
-      ctx.stroke();
-
-      const lanGlow = ctx.createRadialGradient(lx + sway, 224, 3, lx + sway, 224, 38);
-      lanGlow.addColorStop(0, '#fef08a');
-      lanGlow.addColorStop(0.4, 'rgba(245, 158, 11, 0.55)');
-      lanGlow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = lanGlow;
-      ctx.beginPath();
-      ctx.arc(lx + sway, 224, 38, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#f59e0b';
-      ctx.beginPath();
-      ctx.ellipse(lx + sway, 224, 10, 15, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.restore();
   } else if (theme === 'arena') {
-    // World Martial Arts Tournament Stadium Columns, Banner Arch & Spotlights
     ctx.save();
-    // Distant stadium bowl silhouette
     ctx.fillStyle = 'rgba(10, 16, 30, 0.72)';
     ctx.beginPath();
     ctx.moveTo(-40, GROUND_Y);
@@ -702,25 +606,6 @@ export function drawThemedBackdrop(
     ctx.closePath();
     ctx.fill();
 
-    // Sweeping stadium spotlights
-    ctx.globalCompositeOperation = 'lighter';
-    for (const sx of [210, 1070]) {
-      const sweep = Math.sin(time * 1.4 + sx) * 90;
-      const beam = ctx.createLinearGradient(sx, 110, sx + sweep, GROUND_Y);
-      beam.addColorStop(0, 'rgba(125, 211, 252, 0.24)');
-      beam.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(sx - 18, 110);
-      ctx.lineTo(sx + 18, 110);
-      ctx.lineTo(sx + sweep + 115, GROUND_Y);
-      ctx.lineTo(sx + sweep - 115, GROUND_Y);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Ornate Tournament Pillars
-    ctx.globalCompositeOperation = 'source-over';
     for (const px of [155, 1125]) {
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(px - 22, 160, 44, GROUND_Y - 160);
@@ -730,9 +615,7 @@ export function drawThemedBackdrop(
     }
     ctx.restore();
   } else if (theme === 'ruined_city') {
-    // Shattered Shibuya Skyscrapers, Cracked Highway & Cursed Moon
     ctx.save();
-    // Cursed red/crimson moon
     const moonGrad = ctx.createRadialGradient(920, 155, 14, 920, 155, 115);
     moonGrad.addColorStop(0, '#fecdd3');
     moonGrad.addColorStop(0.4, 'rgba(244, 63, 94, 0.45)');
@@ -742,7 +625,6 @@ export function drawThemedBackdrop(
     ctx.arc(920, 155, 115, 0, Math.PI * 2);
     ctx.fill();
 
-    // Jagged ruined skyscraper silhouettes
     const buildings = [
       { x: 40, w: 92, h: 360, slant: -18 },
       { x: 155, w: 78, h: 270, slant: 14 },
@@ -766,7 +648,6 @@ export function drawThemedBackdrop(
       ctx.closePath();
       ctx.fill();
 
-      // Flickering broken window lights
       ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.35)' : 'rgba(244, 63, 94, 0.35)';
       for (let wy = topY + 34; wy < GROUND_Y - 50; wy += 28) {
         if ((wy + i * 17) % 3 !== 0) {
@@ -778,22 +659,18 @@ export function drawThemedBackdrop(
       }
     }
 
-    // Broken overpass girder behind center
     ctx.fillStyle = 'rgba(15, 20, 32, 0.88)';
     ctx.fillRect(-40, GROUND_Y - 95, 420, 18);
     ctx.fillRect(900, GROUND_Y - 95, 420, 18);
     ctx.restore();
   } else if (theme === 'walled_fortress') {
-    // Colossal Wall Maria / Shiganshina Battlements & Rising Steam
     ctx.save();
-    // Massive wall stretching across horizon
     const wallGrad = ctx.createLinearGradient(0, 210, 0, GROUND_Y);
     wallGrad.addColorStop(0, '#2d2422');
     wallGrad.addColorStop(1, '#141010');
     ctx.fillStyle = wallGrad;
     ctx.fillRect(-40, 235, WORLD_W + 80, GROUND_Y - 235);
 
-    // Wall battlements & vertical buttresses
     ctx.fillStyle = '#1b1514';
     for (let x = 20; x < WORLD_W; x += 140) {
       ctx.fillRect(x, 212, 68, 28);
@@ -801,36 +678,18 @@ export function drawThemedBackdrop(
       ctx.fillRect(x + 22, 240, 18, GROUND_Y - 240);
       ctx.fillStyle = '#1b1514';
     }
-
-    // Distant warm sunset / titan steam haze
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 4; i++) {
-      const sx = 240 + i * 260 + Math.sin(time * 0.9 + i) * 35;
-      const sy = 240 + Math.cos(time * 1.1 + i) * 18;
-      const steam = ctx.createRadialGradient(sx, sy, 12, sx, sy, 130);
-      steam.addColorStop(0, 'rgba(251, 146, 60, 0.24)');
-      steam.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = steam;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 130, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.restore();
   } else if (theme === 'cairo_night') {
-    // Starlit JoJo Midnight Skyline + Ornate Clocktower + Golden Aura Stars
     ctx.save();
-    // Twinkling stars
     ctx.fillStyle = '#fef08a';
     for (let i = 0; i < 36; i++) {
       const sx = (i * 197 + 43) % WORLD_W;
       const sy = 28 + ((i * 89) % 260);
-      const twinkle = 0.35 + Math.abs(Math.sin(time * 2.4 + i)) * 0.65;
-      ctx.globalAlpha = twinkle;
+      ctx.globalAlpha = 0.45 + (i % 3) * 0.2;
       ctx.fillRect(sx, sy, i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
     }
     ctx.globalAlpha = 1;
 
-    // Central Cairo / Morioh Clocktower silhouette
     ctx.fillStyle = '#120e2b';
     ctx.fillRect(585, 165, 110, GROUND_Y - 165);
     ctx.beginPath();
@@ -840,7 +699,6 @@ export function drawThemedBackdrop(
     ctx.closePath();
     ctx.fill();
 
-    // Glowing golden clockface
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -848,12 +706,9 @@ export function drawThemedBackdrop(
     ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(640, 225);
-    ctx.lineTo(640 + Math.cos(time * 0.4) * 18, 225 + Math.sin(time * 0.4) * 18);
-    ctx.moveTo(640, 225);
     ctx.lineTo(640, 206);
     ctx.stroke();
 
-    // Bridge railings flanking arena
     ctx.fillStyle = '#171138';
     ctx.fillRect(-40, GROUND_Y - 46, WORLD_W + 80, 10);
     for (let x = 20; x < WORLD_W; x += 90) {
@@ -861,25 +716,8 @@ export function drawThemedBackdrop(
     }
     ctx.restore();
   } else if (theme === 'shadow_dungeon') {
-    // shadow_dungeon: Solo Leveling S-Rank Abyssal Gate & Floating Mana Crystals
     ctx.save();
-    // Swirling dimensional Dungeon Gate in center-back
-    const gatePulse = 1 + Math.sin(time * 3.5) * 0.05;
-    const gateGrad = ctx.createRadialGradient(640, 320, 18, 640, 320, 220 * gatePulse);
-    gateGrad.addColorStop(0, '#e0f2fe');
-    gateGrad.addColorStop(0.24, '#a855f7');
-    gateGrad.addColorStop(0.6, 'rgba(91, 33, 182, 0.35)');
-    gateGrad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = gateGrad;
-    ctx.beginPath();
-    ctx.ellipse(640, 320, 155 * gatePulse, 225 * gatePulse, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Jagged obsidian cavern spires & floating mana crystals
-    ctx.globalCompositeOperation = 'source-over';
     for (const cx of [130, 290, 990, 1150]) {
-      const floatY = Math.sin(time * 2 + cx) * 12;
       ctx.fillStyle = '#140c2b';
       ctx.beginPath();
       ctx.moveTo(cx - 26, GROUND_Y);
@@ -887,35 +725,16 @@ export function drawThemedBackdrop(
       ctx.lineTo(cx + 28, GROUND_Y);
       ctx.closePath();
       ctx.fill();
-
-      // Floating glowing mana shard
-      ctx.fillStyle = '#c084fc';
-      ctx.beginPath();
-      ctx.moveTo(cx, 250 + floatY);
-      ctx.lineTo(cx + 12, 275 + floatY);
-      ctx.lineTo(cx, 302 + floatY);
-      ctx.lineTo(cx - 12, 275 + floatY);
-      ctx.closePath();
-      ctx.fill();
     }
     ctx.restore();
   } else {
-    // astral_citadel: Demon King Castle Spires & Arcane Celestial Halo
     ctx.save();
-    // Giant arcane celestial ring in upper sky
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(640, 210, 148, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(640, 210, 122, time * 0.4, time * 0.4 + Math.PI * 1.45);
-    ctx.stroke();
-
-    // Gothic Demon King / Soul Society fortress spires
     for (const sp of [
       { x: 110, w: 66, h: 350 },
       { x: 250, w: 54, h: 270 },
@@ -931,14 +750,12 @@ export function drawThemedBackdrop(
       ctx.closePath();
       ctx.fill();
 
-      // Glowing stained-glass lancet slit
       ctx.fillStyle = sp.x < 640 ? 'rgba(56, 189, 248, 0.38)' : 'rgba(239, 68, 68, 0.38)';
       ctx.fillRect(sp.x - 4, GROUND_Y - sp.h + 40, 8, 92);
     }
     ctx.restore();
   }
 
-  // Round 3 heightened storm/eclipse vignette overlay while keeping chosen home-world identity intact
   if (isEclipseRound) {
     const storm = ctx.createLinearGradient(0, 0, 0, WORLD_H);
     storm.addColorStop(0, 'rgba(69, 10, 10, 0.28)');
@@ -947,14 +764,239 @@ export function drawThemedBackdrop(
     ctx.fillStyle = storm;
     ctx.fillRect(-40, -30, WORLD_W + 80, WORLD_H + 60);
   }
+
+  ctx.restore();
 }
 
-export function drawThemedFloor(
+function getBackdropCacheCanvas(
+  theme: StageThemeId,
+  isEclipseRound: boolean,
+  templeImg: HTMLImageElement | null,
+  eclipseImg: HTMLImageElement | null
+): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const key = `${theme}|${isEclipseRound ? 1 : 0}|${isImgReady(templeImg) ? 1 : 0}|${isImgReady(eclipseImg) ? 1 : 0}`;
+  if (backdropCache && backdropCache.key === key) {
+    return backdropCache.canvas;
+  }
+  const canvas = backdropCache?.canvas ?? document.createElement('canvas');
+  if (canvas.width !== STAGE_CACHE_W || canvas.height !== STAGE_CACHE_H) {
+    canvas.width = STAGE_CACHE_W;
+    canvas.height = STAGE_CACHE_H;
+  }
+  const offCtx = canvas.getContext('2d');
+  if (!offCtx) return null;
+  offCtx.clearRect(0, 0, STAGE_CACHE_W, STAGE_CACHE_H);
+  renderStaticBackdropToCanvas(offCtx, theme, isEclipseRound, templeImg, eclipseImg);
+  backdropCache = { key, canvas };
+  return canvas;
+}
+
+export function drawThemedBackdrop(
+  ctx: CanvasRenderingContext2D,
+  theme: StageThemeId,
+  isEclipseRound: boolean,
+  time: number,
+  templeImg: HTMLImageElement | null,
+  eclipseImg: HTMLImageElement | null
+) {
+  const cached = getBackdropCacheCanvas(theme, isEclipseRound, templeImg, eclipseImg);
+  if (cached) {
+    ctx.drawImage(cached, -STAGE_PAD_X, -STAGE_PAD_Y);
+  }
+
+  // Lightweight animated phenomena per theme
+  if (theme === 'tournament_of_power') {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = isEclipseRound ? 'rgba(251, 113, 133, 0.28)' : 'rgba(52, 211, 153, 0.28)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(640, 170, 360, 88, 0, time * 0.18, time * 0.18 + Math.PI * 1.4);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(640, 170, 290, 66, 0, -time * 0.22, -time * 0.22 + Math.PI * 1.35);
+    ctx.stroke();
+
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = -3; i <= 3; i++) {
+      if (i === 0) continue;
+      const gx = 640 + i * 54;
+      const gy = 122 + Math.sin(time * 2 + i) * 3;
+      ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#facc15';
+      ctx.beginPath();
+      ctx.arc(gx, gy, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const floatingPillars = [
+      { x: 245, w: 48, h: 175, dy: Math.sin(time * 1.4) * 9 },
+      { x: 1035, w: 50, h: 185, dy: Math.cos(time * 1.5) * 9 },
+    ];
+    for (const p of floatingPillars) {
+      ctx.fillStyle = '#0f292e';
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.36)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x - p.w * 0.5, GROUND_Y + p.dy);
+      ctx.lineTo(p.x - p.w * 0.42, GROUND_Y - p.h + p.dy);
+      ctx.lineTo(p.x + p.w * 0.12, GROUND_Y - p.h - 14 + p.dy);
+      ctx.lineTo(p.x + p.w * 0.48, GROUND_Y - p.h + 12 + p.dy);
+      ctx.lineTo(p.x + p.w * 0.52, GROUND_Y + p.dy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (theme === 'rocky_wasteland') {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = isEclipseRound ? 'rgba(239, 68, 68, 0.11)' : 'rgba(251, 146, 60, 0.14)';
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const dx = ((time * 38 + i * 350) % (WORLD_W + 300)) - 150;
+      ctx.moveTo(dx + 145, GROUND_Y - 18);
+      ctx.ellipse(dx, GROUND_Y - 18, 145, 34, 0, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.restore();
+  } else if (theme === 'cosmic_arena') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.32)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(640, 260, 165, time * 0.25, time * 0.25 + Math.PI * 1.4);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.35)';
+    ctx.beginPath();
+    ctx.arc(640, 260, 140, -time * 0.35, -time * 0.35 + Math.PI * 1.25);
+    ctx.stroke();
+
+    for (const ax of [125, 285, 995, 1155]) {
+      const floatY = Math.sin(time * 1.6 + ax) * 14;
+      ctx.fillStyle = '#0f172a';
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(ax, 275 + floatY);
+      ctx.lineTo(ax + 24, 325 + floatY);
+      ctx.lineTo(ax + 8, 395 + floatY);
+      ctx.lineTo(ax - 18, 345 + floatY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (theme === 'dojo') {
+    ctx.save();
+    for (const lx of [220, 440, 840, 1060]) {
+      const sway = Math.sin(time * 2.2 + lx) * 4;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(lx, 166);
+      ctx.lineTo(lx + sway, 208);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      ctx.beginPath();
+      ctx.arc(lx + sway, 224, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.ellipse(lx + sway, 224, 10, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (theme === 'arena') {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const sx of [210, 1070]) {
+      const sweep = Math.sin(time * 1.4 + sx) * 90;
+      const beam = ctx.createLinearGradient(sx, 110, sx + sweep, GROUND_Y);
+      beam.addColorStop(0, 'rgba(125, 211, 252, 0.22)');
+      beam.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(sx - 18, 110);
+      ctx.lineTo(sx + 18, 110);
+      ctx.lineTo(sx + sweep + 115, GROUND_Y);
+      ctx.lineTo(sx + sweep - 115, GROUND_Y);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (theme === 'walled_fortress') {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(251, 146, 60, 0.1)';
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const sx = 240 + i * 260 + Math.sin(time * 0.9 + i) * 35;
+      const sy = 240 + Math.cos(time * 1.1 + i) * 18;
+      ctx.moveTo(sx + 110, sy);
+      ctx.arc(sx, sy, 110, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.restore();
+  } else if (theme === 'cairo_night') {
+    ctx.save();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(640, 225);
+    ctx.lineTo(640 + Math.cos(time * 0.4) * 18, 225 + Math.sin(time * 0.4) * 18);
+    ctx.stroke();
+    ctx.restore();
+  } else if (theme === 'shadow_dungeon') {
+    ctx.save();
+    const gatePulse = 1 + Math.sin(time * 3.5) * 0.05;
+    const gateGrad = ctx.createRadialGradient(640, 320, 18, 640, 320, 220 * gatePulse);
+    gateGrad.addColorStop(0, '#e0f2fe');
+    gateGrad.addColorStop(0.24, '#a855f7');
+    gateGrad.addColorStop(0.6, 'rgba(91, 33, 182, 0.35)');
+    gateGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = gateGrad;
+    ctx.beginPath();
+    ctx.ellipse(640, 320, 155 * gatePulse, 225 * gatePulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#c084fc';
+    ctx.beginPath();
+    for (const cx of [130, 290, 990, 1150]) {
+      const floatY = Math.sin(time * 2 + cx) * 12;
+      ctx.moveTo(cx, 250 + floatY);
+      ctx.lineTo(cx + 12, 275 + floatY);
+      ctx.lineTo(cx, 302 + floatY);
+      ctx.lineTo(cx - 12, 275 + floatY);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.restore();
+  } else if (theme === 'astral_citadel') {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(640, 210, 122, time * 0.4, time * 0.4 + Math.PI * 1.45);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function renderStaticFloorToCanvas(
   ctx: CanvasRenderingContext2D,
   theme: StageThemeId,
   isEclipseRound: boolean
 ) {
-  const floorGrad = ctx.createLinearGradient(0, GROUND_Y - 14, 0, WORLD_H + 40);
+  ctx.save();
+  ctx.translate(STAGE_PAD_X, -FLOOR_TOP_Y);
+
+  const floorGrad = ctx.createLinearGradient(0, FLOOR_TOP_Y, 0, WORLD_H + 40);
   if (theme === 'tournament_of_power') {
     floorGrad.addColorStop(0, 'rgba(10, 40, 38, 0.3)');
     floorGrad.addColorStop(0.18, 'rgba(11, 32, 36, 0.94)');
@@ -1002,9 +1044,8 @@ export function drawThemedFloor(
   }
 
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(-60, GROUND_Y - 14, WORLD_W + 120, WORLD_H - GROUND_Y + 60);
+  ctx.fillRect(-STAGE_PAD_X, FLOOR_TOP_Y, STAGE_CACHE_W, FLOOR_CACHE_H);
 
-  // Center tatami sparring mat highlight for Training Dojo or glowing Kachi-Katchin ring for Tournament of Power
   if (theme === 'tournament_of_power') {
     ctx.save();
     ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
@@ -1066,7 +1107,6 @@ export function drawThemedFloor(
   ctx.lineTo(WORLD_W + 40, GROUND_Y + 4);
   ctx.stroke();
 
-  // Perspective floor tile lines
   ctx.strokeStyle =
     theme === 'tournament_of_power'
       ? 'rgba(52, 211, 153, 0.24)'
@@ -1083,15 +1123,43 @@ export function drawThemedFloor(
       : 'rgba(255, 255, 255, 0.08)';
   ctx.lineWidth = 1;
   const vanishX = WORLD_W / 2;
+  ctx.beginPath();
   for (let i = -8; i <= 8; i++) {
     const bx = vanishX + i * 165;
-    ctx.beginPath();
     ctx.moveTo(vanishX + i * 75, GROUND_Y + 4);
     ctx.lineTo(bx, WORLD_H + 30);
-    ctx.stroke();
   }
-  ctx.beginPath();
   ctx.moveTo(-40, GROUND_Y + 42);
   ctx.lineTo(WORLD_W + 40, GROUND_Y + 42);
   ctx.stroke();
+
+  ctx.restore();
+}
+
+export function drawThemedFloor(
+  ctx: CanvasRenderingContext2D,
+  theme: StageThemeId,
+  isEclipseRound: boolean
+) {
+  if (typeof document === 'undefined') {
+    renderStaticFloorToCanvas(ctx, theme, isEclipseRound);
+    return;
+  }
+  const key = `${theme}|${isEclipseRound ? 1 : 0}`;
+  if (!floorCache || floorCache.key !== key) {
+    const canvas = floorCache?.canvas ?? document.createElement('canvas');
+    if (canvas.width !== STAGE_CACHE_W || canvas.height !== FLOOR_CACHE_H) {
+      canvas.width = STAGE_CACHE_W;
+      canvas.height = FLOOR_CACHE_H;
+    }
+    const offCtx = canvas.getContext('2d');
+    if (offCtx) {
+      offCtx.clearRect(0, 0, STAGE_CACHE_W, FLOOR_CACHE_H);
+      renderStaticFloorToCanvas(offCtx, theme, isEclipseRound);
+      floorCache = { key, canvas };
+    }
+  }
+  if (floorCache) {
+    ctx.drawImage(floorCache.canvas, -STAGE_PAD_X, FLOOR_TOP_Y);
+  }
 }

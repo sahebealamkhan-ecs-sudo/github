@@ -500,7 +500,7 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
         <section className="flex-1 min-h-[260px] overflow-y-auto pr-1 grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           {/* HEROES TEAM */}
           <div className="flex flex-col gap-2.5">
-            <div className="sticky top-0 z-10 bg-[#090b10]/95 backdrop-blur-sm flex items-center justify-between border-b border-sky-400/20 pb-1.5 pt-0.5">
+            <div className="sticky top-0 z-10 bg-[#090b10] flex items-center justify-between border-b border-sky-400/20 pb-1.5 pt-0.5">
               <div className="flex items-center gap-2.5">
                 <TeamEmblem team="HERO" className="w-5 h-5" />
                 <h2 className="font-display text-2xl tracking-wider uppercase font-extrabold text-sky-300">
@@ -528,7 +528,7 @@ export const FighterSelect: React.FC<FighterSelectProps> = ({
 
           {/* VILLAINS TEAM */}
           <div className="flex flex-col gap-2.5">
-            <div className="sticky top-0 z-10 bg-[#090b10]/95 backdrop-blur-sm flex items-center justify-between border-b border-rose-400/20 pb-1.5 pt-0.5">
+            <div className="sticky top-0 z-10 bg-[#090b10] flex items-center justify-between border-b border-rose-400/20 pb-1.5 pt-0.5">
               <div className="flex items-center gap-2.5">
                 <TeamEmblem team="VILLAIN" className="w-5 h-5" />
                 <h2 className="font-display text-2xl tracking-wider uppercase font-extrabold text-rose-300">

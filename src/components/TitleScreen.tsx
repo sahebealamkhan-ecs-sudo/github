@@ -131,7 +131,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) {
       const drawStatic = () => {
-        const ctx = canvasRef.current?.getContext('2d');
+        const ctx = canvasRef.current?.getContext('2d', { alpha: false });
         if (ctx) renderTitleBattleVideo(ctx, 2.8, assets);
       };
       drawStatic();
@@ -144,16 +144,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
     let lastSceneIndex = -1;
 
     const tick = (now: number) => {
-      const elapsed = (now - startMs) / 1000;
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
-      if (ctx) {
-        renderTitleBattleVideo(ctx, elapsed, assets);
-      }
-      const meta = getTitleIntroMeta(elapsed);
-      if (meta.index !== lastSceneIndex) {
-        lastSceneIndex = meta.index;
-        setSceneMeta(meta);
+      if (!document.hidden) {
+        const elapsed = (now - startMs) / 1000;
+        const canvas = canvasRef.current;
+        const ctx = canvas?.getContext('2d', { alpha: false });
+        if (ctx) {
+          renderTitleBattleVideo(ctx, elapsed, assets);
+        }
+        const meta = getTitleIntroMeta(elapsed);
+        if (meta.index !== lastSceneIndex) {
+          lastSceneIndex = meta.index;
+          setSceneMeta(meta);
+        }
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -268,7 +270,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <ZeroFighterLogo className="w-[310px] sm:w-[400px] md:w-[470px] h-auto -ml-2" />
 
         <p className="mt-4 text-sm md:text-base text-slate-300 leading-relaxed max-w-md">
-          Command Goku, Vegeta, Gohan, Saitama, Broly, Aizen, and 60 Heroes &amp; Villains across the Tournament of Power, Dragon Ball Super, Naruto, Bleach, One Piece, and Jujutsu Kaisen through Normal, Second Round, and Last Round.
+          Command Goku, Vegeta, Gohan, Saitama, Broly, Aizen, and 60 Heroes &amp; Villains across the Tournament of Power, Dragon Ball Super, Naruto, Bleach, One Piece, and Jujutsu Kaisen through Normal, Second Round, and Infinity Round.
         </p>
 
         <div className="mt-7 flex flex-wrap items-center gap-3">

@@ -11,6 +11,9 @@ import {
   FighterProfile,
   GameMode,
   getFighterById,
+  getGokuFormForRound,
+  GokuForm,
+  isDragonBallFighter,
   pickCpuRivalForPlayer,
   ROUNDS,
   RoundConfig,
@@ -99,6 +102,8 @@ export interface FighterEntity {
   tauntUseCount: number;
   kamuiPhaseTimer: number;
   awakenedSfxPlayed: boolean;
+  gokuForm?: GokuForm;
+  infinityPowered?: boolean;
   afterimages: Array<{ x: number; y: number; facing: 1 | -1; alpha: number; state: ActionState }>;
 }
 
@@ -575,9 +580,46 @@ export class FightSimulation {
     this.resetFighterForRound(this.p1, 380, 1, p1RoundMaxHp);
     this.resetFighterForRound(this.p2, 900, -1, p2RoundMaxHp);
 
-    // Super Saiyan 1 golden aura flash on intro
+    let playedTransformAudio = false;
     for (const fighter of [this.p1, this.p2]) {
-      if (fighter.profile.id === 'goku' || fighter.profile.id === 'vegeta') {
+      fighter.gokuForm =
+        fighter.profile.id === 'goku' ? getGokuFormForRound(cfg.roundNumber) : undefined;
+      fighter.infinityPowered =
+        cfg.roundNumber === 3 && isDragonBallFighter(fighter.profile);
+
+      if (fighter.profile.id === 'goku') {
+        if (cfg.roundNumber === 1) {
+          this.spawnRing(fighter.x, fighter.y - 84, '#fde047', 16);
+          this.spawnSparks(fighter.x, fighter.y - 84, '#facc15', 16);
+        } else if (cfg.roundNumber === 2) {
+          this.spawnRing(fighter.x, fighter.y - 84, '#fde047', 26);
+          this.spawnRing(fighter.x, fighter.y - 84, '#38bdf8', 18);
+          this.spawnSparks(fighter.x, fighter.y - 84, '#fef08a', 26);
+          this.spawnCallout(fighter.x, fighter.y - 166, 'SUPER SAIYAN 2!', '#fde047', 1.25);
+          if (!playedTransformAudio) {
+            soundEngine.playAwakeningSurge('goku');
+            playedTransformAudio = true;
+          }
+        } else {
+          this.spawnRing(fighter.x, fighter.y - 84, '#f8fafc', 32);
+          this.spawnRing(fighter.x, fighter.y - 84, '#38bdf8', 24);
+          this.spawnSparks(fighter.x, fighter.y - 84, '#a5f3fc', 30);
+          this.spawnCallout(fighter.x, fighter.y - 170, 'INFINITY MODE!', '#e2e8f0', 1.35);
+          if (!playedTransformAudio) {
+            soundEngine.playAwakeningSurge('goku');
+            playedTransformAudio = true;
+          }
+        }
+      } else if (fighter.infinityPowered) {
+        this.spawnRing(fighter.x, fighter.y - 84, '#38bdf8', 26);
+        this.spawnRing(fighter.x, fighter.y - 84, fighter.profile.palette.aura, 20);
+        this.spawnSparks(fighter.x, fighter.y - 84, '#f8fafc', 22);
+        this.spawnCallout(fighter.x, fighter.y - 166, 'INFINITY SURGE!', '#7dd3fc', 1.22);
+        if (!playedTransformAudio) {
+          soundEngine.playAwakeningSurge(fighter.profile.id);
+          playedTransformAudio = true;
+        }
+      } else if (fighter.profile.id === 'vegeta') {
         this.spawnRing(fighter.x, fighter.y - 84, '#fde047', 16);
         this.spawnSparks(fighter.x, fighter.y - 84, '#facc15', 16);
       }
@@ -588,7 +630,7 @@ export class FightSimulation {
         ? 'Round 1'
         : cfg.roundNumber === 2
         ? 'Round 2'
-        : 'Final Round';
+        : 'Infinity Round';
 
     const subHeadline =
       this.mode === 'VS_P2'
@@ -599,6 +641,58 @@ export class FightSimulation {
 
     this.triggerBanner(roundHeadline, subHeadline);
     soundEngine.playRoundCall(cfg.roundNumber);
+  }
+
+  private getRoundPowerScale(f: FighterEntity): number {
+    const r = this.currentRound.roundNumber;
+    if (f.profile.id === 'goku') {
+      if (r === 3) return 1.75;
+      if (r === 2) return 1.24;
+      return 1.0;
+    }
+    if (r === 3 && isDragonBallFighter(f.profile)) {
+      return 1.6;
+    }
+    return 1.0;
+  }
+
+  private getRoundDefenseScale(f: FighterEntity): number {
+    const r = this.currentRound.roundNumber;
+    if (f.profile.id === 'goku') {
+      if (r === 3) return 0.78;
+      if (r === 2) return 0.92;
+      return 1.0;
+    }
+    if (r === 3 && isDragonBallFighter(f.profile)) {
+      return 0.82;
+    }
+    return 1.0;
+  }
+
+  private getRoundSpeedScale(f: FighterEntity): number {
+    const r = this.currentRound.roundNumber;
+    if (f.profile.id === 'goku') {
+      if (r === 3) return 1.18;
+      if (r === 2) return 1.08;
+      return 1.0;
+    }
+    if (r === 3 && isDragonBallFighter(f.profile)) {
+      return 1.14;
+    }
+    return 1.0;
+  }
+
+  private getRoundRageScale(f: FighterEntity): number {
+    const r = this.currentRound.roundNumber;
+    if (f.profile.id === 'goku') {
+      if (r === 3) return 1.45;
+      if (r === 2) return 1.15;
+      return 1.0;
+    }
+    if (r === 3 && isDragonBallFighter(f.profile)) {
+      return 1.35;
+    }
+    return 1.0;
   }
 
   private resetFighterForRound(
@@ -630,6 +724,8 @@ export class FightSimulation {
     f.tauntCooldown = 0;
     f.kamuiPhaseTimer = 0;
     f.awakenedSfxPlayed = false;
+    f.gokuForm = f.profile.id === 'goku' ? getGokuFormForRound(this.currentRound.roundNumber) : undefined;
+    f.infinityPowered = this.currentRound.roundNumber === 3 && isDragonBallFighter(f.profile);
     f.afterimages = [];
   }
 
@@ -1043,13 +1139,15 @@ export class FightSimulation {
 
     const grounded = f.y >= GROUND_Y - 1;
 
+    const speedScale = this.getRoundSpeedScale(f);
+
     // Dash (overrides guard so player never feels stuck)
     if (grounded && (inp.dashLeft || inp.dashRight)) {
       f.state = 'dash';
       f.stateTimer = 0;
       f.stateDuration = 0.2;
       f.dashDir = inp.dashRight ? 1 : -1;
-      f.vx = f.dashDir * 680 * f.profile.speedFactor;
+      f.vx = f.dashDir * 680 * f.profile.speedFactor * speedScale;
       soundEngine.playDashStep();
       this.spawnDust(f.x, GROUND_Y, -f.dashDir);
       return;
@@ -1089,7 +1187,7 @@ export class FightSimulation {
     }
 
     // Movement
-    const moveSpeed = 320 * f.profile.speedFactor;
+    const moveSpeed = 320 * f.profile.speedFactor * speedScale;
     if (inp.left && !inp.right) {
       f.vx = -moveSpeed;
       if (grounded) f.state = 'walk';
@@ -1140,7 +1238,25 @@ export class FightSimulation {
       f.facing = opp.x >= f.x ? 1 : -1;
       f.rage = 0;
       f.vx = 0;
-      const meta = getSpecialCinematicMeta(f.profile);
+      const baseMeta = getSpecialCinematicMeta(f.profile);
+      const isGokuInf = f.profile.id === 'goku' && f.gokuForm === 'infinity';
+      const isGokuSsj2 = f.profile.id === 'goku' && f.gokuForm === 'ssj2';
+      const meta = isGokuInf
+        ? {
+            ...baseMeta,
+            badge: 'Infinity Mode Finisher',
+            incantation: 'Autonomous Infinity — SILVER KAMEHAMEHA!',
+            accentHex: '#e2e8f0',
+            secondaryHex: '#38bdf8',
+          }
+        : isGokuSsj2
+        ? {
+            ...baseMeta,
+            badge: 'Super Saiyan 2 Finisher',
+            accentHex: '#fde047',
+            secondaryHex: '#7dd3fc',
+          }
+        : baseMeta;
       const taunt = getCharacterTaunt(f.profile.id);
       if (f.profile.hasKamui) {
         f.kamuiPhaseTimer = 0.75;
@@ -1158,7 +1274,11 @@ export class FightSimulation {
       this.specialCinematic = {
         owner: f.slot,
         fighter: f.profile,
-        moveName: f.profile.rageArtName,
+        moveName: isGokuInf
+          ? 'Infinity Kamehameha'
+          : isGokuSsj2
+          ? 'SSJ2 Super Kamehameha'
+          : f.profile.rageArtName,
         incantation: meta.incantation,
         badge: meta.badge,
         style: meta.style,
@@ -1169,7 +1289,7 @@ export class FightSimulation {
       };
       this.specialCinematicTimer = 0;
       this.rageAnnouncement = {
-        text: `${f.profile.rageArtName.toUpperCase()}!`,
+        text: `${(isGokuInf ? 'Infinity Kamehameha' : isGokuSsj2 ? 'SSJ2 Super Kamehameha' : f.profile.rageArtName).toUpperCase()}!`,
         color: meta.accentHex,
         owner: f.slot,
       };
@@ -1407,16 +1527,21 @@ export class FightSimulation {
     const isOrb = isRage && p.rageArtType === 'orb';
     const isKamui = isRage && p.rageArtType === 'kamui';
 
+    const isGokuInf = p.id === 'goku' && f.gokuForm === 'infinity';
+    const isGokuSsj2 = p.id === 'goku' && f.gokuForm === 'ssj2';
+    const projColor = isGokuInf ? '#38bdf8' : f.infinityPowered ? '#7dd3fc' : p.palette.aura;
+    const projCore = isGokuInf ? '#f8fafc' : isGokuSsj2 ? '#e0f2fe' : p.palette.beamCore;
+
     const proj: Projectile = {
       id: this.nextProjId++,
       owner: f.slot,
       x: f.x + f.facing * (isRage ? 72 : 58),
       y: f.y - 82,
       vx: f.facing * (isKamui ? 920 : isRage ? 1140 : 760),
-      radius: isKamui ? 84 : isRage ? (isBeam ? 68 : 78) : 26,
+      radius: isKamui ? 84 : isRage ? (isBeam ? (isGokuInf ? 78 : 68) : 78) : isGokuInf ? 32 : 26,
       damage: isRage ? ATTACK_DEFS.rage.damage : ATTACK_DEFS.special.damage,
-      color: p.palette.aura,
-      coreColor: p.palette.beamCore,
+      color: projColor,
+      coreColor: projCore,
       kind: isKamui ? 'kamui' : isBeam ? 'beam' : isSlash ? 'slash' : isOrb ? 'supernova' : 'orb',
       life: isKamui ? 1.05 : isRage ? 1.0 : 1.15,
       maxLife: isKamui ? 1.05 : isRage ? 1.0 : 1.15,
@@ -1723,10 +1848,15 @@ export class FightSimulation {
         ? diffCfg.playerDamageMult
         : diffCfg.enemyDamageMult;
 
+    const roundPowerScale = this.getRoundPowerScale(attacker);
+    const roundDefenseScale = this.getRoundDefenseScale(defender);
+
     const rawDamage =
       def.damage *
       attacker.profile.powerFactor *
+      roundPowerScale *
       (1 / defender.profile.defenseFactor) *
+      roundDefenseScale *
       cfg.damageMultiplier *
       diffDamageScale;
 
@@ -1746,13 +1876,15 @@ export class FightSimulation {
       const dealtSuperGain =
         Math.max(isGuarding ? 3 : 6, (finalDamage / dealtMeterScale) * (isGuarding ? 72 : 120)) *
         cfg.rageGainMultiplier *
+        this.getRoundRageScale(attacker) *
         diffCfg.rageGainMult;
       attacker.rage = Math.min(MAX_RAGE, attacker.rage + dealtSuperGain);
     }
 
     const takenSuperGain =
       Math.max(isGuarding ? 4 : 7, (finalDamage / takenMeterScale) * (isGuarding ? 78 : 132)) *
-      cfg.rageGainMultiplier;
+      cfg.rageGainMultiplier *
+      this.getRoundRageScale(defender);
     defender.rage = Math.min(MAX_RAGE, defender.rage + takenSuperGain);
 
     const hitX = (attacker.x + defender.x) / 2;
@@ -1884,8 +2016,16 @@ export class FightSimulation {
     });
     soundEngine.playHurtGrunt(def.heavy, isKO);
 
-    this.spawnSparks(hitX, hitY, attacker.profile.palette.aura, def.heavy ? 22 : 12);
-    this.spawnRing(hitX, hitY, attacker.profile.palette.beamCore, def.heavy ? 24 : 14);
+    const sparkColor =
+      attacker.profile.id === 'goku' && attacker.gokuForm === 'infinity'
+        ? '#38bdf8'
+        : attacker.profile.palette.aura;
+    const ringColor =
+      attacker.profile.id === 'goku' && attacker.gokuForm === 'infinity'
+        ? '#f8fafc'
+        : attacker.profile.palette.beamCore;
+    this.spawnSparks(hitX, hitY, sparkColor, def.heavy ? 22 : 12);
+    this.spawnRing(hitX, hitY, ringColor, def.heavy ? 24 : 14);
 
     if (isLauncher) {
       this.spawnCallout(defender.x, defender.y - 150, 'LAUNCH!', '#fde047', 1.15);
@@ -2268,6 +2408,12 @@ export class FightSimulation {
     return inp;
   }
 
+  private trimParticles(maxCount = 180) {
+    if (this.particles.length > maxCount) {
+      this.particles.splice(0, this.particles.length - maxCount);
+    }
+  }
+
   private spawnSparks(x: number, y: number, color: string, count: number) {
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2;
@@ -2285,6 +2431,7 @@ export class FightSimulation {
         kind: 'spark',
       });
     }
+    this.trimParticles();
   }
 
   private spawnRing(x: number, y: number, color: string, size: number) {
@@ -2300,6 +2447,7 @@ export class FightSimulation {
       maxLife: 0.24,
       kind: 'ring',
     });
+    this.trimParticles();
   }
 
   private spawnDust(x: number, y: number, dir: number) {
@@ -2317,6 +2465,7 @@ export class FightSimulation {
         kind: 'dust',
       });
     }
+    this.trimParticles();
   }
 
   private spawnCallout(x: number, y: number, text: string, color: string, scale = 1) {
@@ -2511,10 +2660,10 @@ export class FightSimulation {
   private buildHudIfChanged(): HudSnapshot | null {
     const snap = this.getHudSnapshot();
     const cinKey = snap.specialCinematic ? `${snap.specialCinematic.key}-${snap.specialCinematic.phase}` : 'none';
-    const p1TimerBucket = snap.p1Combo > 0 ? Math.ceil(snap.p1ComboTimerPct / 5) : 0;
-    const p2TimerBucket = snap.p2Combo > 0 ? Math.ceil(snap.p2ComboTimerPct / 5) : 0;
-    const weatherBucket = Math.round(snap.weatherIntensity / 10);
-    const hash = `${snap.mode}|${snap.p1Hp}|${snap.p1MaxHp}|${snap.p1DisplayHp}|${snap.p1Rage}|${snap.p1Combo}|${p1TimerBucket}|${snap.p2Hp}|${snap.p2MaxHp}|${snap.p2DisplayHp}|${snap.p2Rage}|${snap.p2Combo}|${p2TimerBucket}|${snap.timer}|${snap.roundNumber}|${snap.roundPhase}|${snap.roundWinner ?? ''}|${snap.bannerKey}|${snap.bannerText}|${snap.rageAnnouncement?.text ?? ''}|${cinKey}|${snap.tauntCallout?.key ?? 0}|${snap.matchFinished}|${snap.weatherKind}|${weatherBucket}`;
+    const p1TimerBucket = snap.p1Combo > 0 ? Math.ceil(snap.p1ComboTimerPct / 10) : 0;
+    const p2TimerBucket = snap.p2Combo > 0 ? Math.ceil(snap.p2ComboTimerPct / 10) : 0;
+    const weatherBucket = Math.round(snap.weatherIntensity / 15);
+    const hash = `${snap.mode}|${snap.p1Hp}|${snap.p1MaxHp}|${snap.p1Rage}|${snap.p1Combo}|${p1TimerBucket}|${snap.p2Hp}|${snap.p2MaxHp}|${snap.p2Rage}|${snap.p2Combo}|${p2TimerBucket}|${snap.timer}|${snap.roundNumber}|${snap.roundPhase}|${snap.roundWinner ?? ''}|${snap.bannerKey}|${snap.bannerText}|${snap.rageAnnouncement?.text ?? ''}|${cinKey}|${snap.tauntCallout?.key ?? 0}|${snap.matchFinished}|${snap.weatherKind}|${weatherBucket}`;
     if (hash === this.lastHudHash) return null;
     this.lastHudHash = hash;
     return snap;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { FighterProfile, TeamCategory } from '../game/roster';
+import { FighterProfile, GokuForm, TeamCategory } from '../game/roster';
 
 export const ZeroFighterLogo: React.FC<{ className?: string }> = ({
   className = 'w-[340px] md:w-[460px] h-auto',
@@ -132,32 +132,42 @@ export const TeamEmblem: React.FC<{ team: TeamCategory; className?: string }> = 
   );
 };
 
-export const FighterPortrait: React.FC<{ fighter: FighterProfile; className?: string }> = ({
+export const FighterPortrait: React.FC<{
+  fighter: FighterProfile;
+  className?: string;
+  gokuForm?: GokuForm;
+}> = ({
   fighter,
   className = 'w-20 h-20',
+  gokuForm = 'ssj1',
 }) => {
   const { id, palette, team } = fighter;
-  const bgStart = team === 'HERO' ? '#0c192c' : '#240c16';
+  const isGokuInfinity = id === 'goku' && gokuForm === 'infinity';
+  const isGokuSsj2 = id === 'goku' && gokuForm === 'ssj2';
+  const bgStart = isGokuInfinity ? '#081529' : team === 'HERO' ? '#0c192c' : '#240c16';
   const bgEnd = '#0b0e14';
+  const auraColor = isGokuInfinity ? '#38bdf8' : isGokuSsj2 ? '#fde047' : palette.aura;
+  const accentColor = isGokuInfinity ? '#e2e8f0' : palette.accent;
+  const gradSuffix = id === 'goku' ? `${id}-${gokuForm}` : id;
 
   return (
     <svg viewBox="0 0 120 120" className={className} role="img" aria-label={fighter.name}>
       <defs>
-        <linearGradient id={`pbg-${id}`} x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={`pbg-${gradSuffix}`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={bgStart} />
           <stop offset="100%" stopColor={bgEnd} />
         </linearGradient>
-        <radialGradient id={`paura-${id}`} cx="50%" cy="45%" r="55%">
-          <stop offset="0%" stopColor={palette.aura} stopOpacity="0.45" />
-          <stop offset="100%" stopColor={palette.aura} stopOpacity="0" />
+        <radialGradient id={`paura-${gradSuffix}`} cx="50%" cy="45%" r="55%">
+          <stop offset="0%" stopColor={auraColor} stopOpacity="0.48" />
+          <stop offset="100%" stopColor={auraColor} stopOpacity="0" />
         </radialGradient>
       </defs>
 
-      <rect width="120" height="120" fill={`url(#pbg-${id})`} />
-      <circle cx="60" cy="54" r="52" fill={`url(#paura-${id})`} />
+      <rect width="120" height="120" fill={`url(#pbg-${gradSuffix})`} />
+      <circle cx="60" cy="54" r="52" fill={`url(#paura-${gradSuffix})`} />
 
-      <path d="M0 95 L120 72" stroke={palette.accent} strokeOpacity="0.25" strokeWidth="2" />
-      <path d="M0 108 L120 88" stroke={palette.aura} strokeOpacity="0.2" strokeWidth="1.5" />
+      <path d="M0 95 L120 72" stroke={accentColor} strokeOpacity="0.25" strokeWidth="2" />
+      <path d="M0 108 L120 88" stroke={auraColor} strokeOpacity="0.2" strokeWidth="1.5" />
 
       {/* Shoulders & outfit */}
       <path d="M18 120 C24 88, 96 88, 102 120 Z" fill={palette.primary} />
@@ -169,7 +179,98 @@ export const FighterPortrait: React.FC<{ fighter: FighterProfile; className?: st
       {/* Head */}
       <path d="M36 48 C36 28, 84 28, 84 48 C84 70, 72 82, 60 83 C48 82, 36 70, 36 48 Z" fill={palette.skin} />
 
-      {id === 'goku' && (
+      {id === 'goku' && gokuForm === 'infinity' && (
+        <g>
+          {/* Infinity Mode cosmic silver-cyan aura & halo */}
+          <ellipse cx="60" cy="54" rx="46" ry="38" fill="none" stroke="#7dd3fc" strokeOpacity="0.45" strokeWidth="1.8" />
+          <path
+            d="M20 98 Q14 52 32 22 L44 34 L60 4 L76 34 L88 22 Q106 52 100 98 Z"
+            fill="#38bdf8"
+            opacity="0.24"
+          />
+          {/* Deep blue Turtle Hermit undershirt collar & orange gi */}
+          <path d="M22 120 L34 86 L86 86 L98 120 Z" fill="#ea580c" />
+          <path d="M40 86 L60 112 L80 86 L72 82 L48 82 Z" fill="#1d4ed8" />
+          {/* Silver-white glowing Infinity hair */}
+          <path
+            d="M32 50 L12 37 L31 31 L16 14 L40 23 L45 4 L58 20 L75 5 L78 23 L104 15 L88 32 L108 41 L86 50 L82 35 L60 31 L38 35 Z"
+            fill="#e2e8f0"
+            stroke="#64748b"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M39 40 L26 23 L46 27 L54 11 L62 26 L78 13 L82 30 L95 24 L83 41 L74 34 L64 46 L60 33 L52 47 L46 34 Z"
+            fill="#ffffff"
+          />
+          {/* Silver-white forehead locks */}
+          <path d="M44 35 L40 50 L50 38 Z" fill="#f8fafc" />
+          <path d="M62 33 L60 49 L68 36 Z" fill="#f8fafc" />
+          <path d="M74 35 L78 49 L70 38 Z" fill="#f8fafc" />
+          {/* Stardust sparks */}
+          <circle cx="22" cy="54" r="1.8" fill="#e2e8f0" />
+          <circle cx="96" cy="50" r="1.8" fill="#7dd3fc" />
+          <circle cx="30" cy="18" r="1.5" fill="#7dd3fc" />
+          <circle cx="90" cy="18" r="1.5" fill="#e2e8f0" />
+          {/* Silver eyebrows & serene glowing silver-cyan Infinity eyes */}
+          <path d="M41 49 L56 53" stroke="#94a3b8" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M79 49 L64 53" stroke="#94a3b8" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M43 54 L55 56 L53 60 L44 58 Z" fill="#f8fafc" />
+          <circle cx="50" cy="56.8" r="2.5" fill="#38bdf8" />
+          <circle cx="50" cy="56.8" r="1.6" fill="#e2e8f0" />
+          <circle cx="50" cy="56.8" r="0.8" fill="#090b10" />
+          <path d="M77 54 L65 56 L67 60 L76 58 Z" fill="#f8fafc" />
+          <circle cx="70" cy="56.8" r="2.5" fill="#38bdf8" />
+          <circle cx="70" cy="56.8" r="1.6" fill="#e2e8f0" />
+          <circle cx="70" cy="56.8" r="0.8" fill="#090b10" />
+          <path d="M53 71 Q60 74 68 70" stroke="#7c2d12" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </g>
+      )}
+
+      {id === 'goku' && gokuForm === 'ssj2' && (
+        <g>
+          {/* Super Saiyan 2 surging golden aura + crackling bio-electric lightning */}
+          <path
+            d="M21 98 Q14 52 32 22 L44 34 L60 4 L76 34 L88 22 Q106 52 99 98 Z"
+            fill="#fde047"
+            opacity="0.34"
+          />
+          {/* Deep blue Turtle Hermit undershirt collar & orange gi */}
+          <path d="M22 120 L34 86 L86 86 L98 120 Z" fill="#ea580c" />
+          <path d="M40 86 L60 112 L80 86 L72 82 L48 82 Z" fill="#1d4ed8" />
+          {/* Taller, sharper SSJ2 golden spikes */}
+          <path
+            d="M31 50 L9 34 L29 29 L13 11 L39 21 L44 2 L58 19 L76 3 L80 21 L107 11 L90 30 L111 39 L87 50 L82 35 L60 31 L38 35 Z"
+            fill="#fde047"
+            stroke="#a16207"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M39 40 L25 20 L46 26 L54 9 L62 25 L79 11 L83 29 L97 22 L83 41 L74 34 L64 46 L60 33 L52 47 L46 34 Z"
+            fill="#fef08a"
+          />
+          {/* Swept SSJ2 twin bangs */}
+          <path d="M45 34 L38 51 L51 37 Z" fill="#fef9c3" />
+          <path d="M73 34 L80 51 L69 37 Z" fill="#fef9c3" />
+          {/* Bio-electric cyan-white lightning arcs */}
+          <path d="M18 46 L26 38 L22 30 L32 24" stroke="#7dd3fc" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M102 44 L93 36 L98 28 L88 22" stroke="#7dd3fc" strokeWidth="1.7" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M46 14 L52 8 L58 14" stroke="#e0f2fe" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+          {/* Sharp SSJ2 golden eyebrows & electric teal eyes */}
+          <path d="M41 49 L56 53" stroke="#ca8a04" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M79 49 L64 53" stroke="#ca8a04" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M43 54 L55 56 L53 60 L44 58 Z" fill="#f8fafc" />
+          <circle cx="50" cy="56.8" r="2.4" fill="#06b6d4" />
+          <circle cx="50" cy="56.8" r="1" fill="#090b10" />
+          <path d="M77 54 L65 56 L67 60 L76 58 Z" fill="#f8fafc" />
+          <circle cx="70" cy="56.8" r="2.4" fill="#06b6d4" />
+          <circle cx="70" cy="56.8" r="1" fill="#090b10" />
+          <path d="M53 71 Q60 75 68 70" stroke="#7c2d12" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </g>
+      )}
+
+      {id === 'goku' && gokuForm === 'ssj1' && (
         <g>
           {/* Super Saiyan 1 golden ki aura flare behind head */}
           <path

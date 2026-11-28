@@ -7,6 +7,7 @@ import {
   WORLD_H,
   WORLD_W,
 } from './engine';
+import { GokuForm } from './roster';
 import {
   drawThemedBackdrop,
   drawThemedFloor,
@@ -20,6 +21,35 @@ import { drawWeatherBackLayer, drawWeatherFrontLayer } from './weather';
 export interface StageImages {
   temple: HTMLImageElement | null;
   eclipse: HTMLImageElement | null;
+}
+
+let screenOverlayCanvas: HTMLCanvasElement | null = null;
+
+function getScreenOverlayCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (screenOverlayCanvas) return screenOverlayCanvas;
+  const c = document.createElement('canvas');
+  const w = 640;
+  const h = 360;
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (g) {
+    const bloom = g.createRadialGradient(w * 0.5, h * 0.36, w * 0.08, w * 0.5, h * 0.44, w * 0.62);
+    bloom.addColorStop(0, 'rgba(255, 248, 220, 0.04)');
+    bloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = bloom;
+    g.fillRect(0, 0, w, h);
+
+    const vig = g.createRadialGradient(w * 0.5, h * 0.48, w * 0.31, w * 0.5, h * 0.5, w * 0.68);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(0.76, 'rgba(6, 8, 14, 0.14)');
+    vig.addColorStop(1, 'rgba(4, 5, 10, 0.48)');
+    g.fillStyle = vig;
+    g.fillRect(0, 0, w, h);
+  }
+  screenOverlayCanvas = c;
+  return c;
 }
 
 export function renderFightScene(
@@ -123,33 +153,11 @@ export function renderFightScene(
   // 11b. Real-Time Weather Clarity Haze & Ambient Particles (Rain / Snow / Sandstorm)
   drawWeatherFrontLayer(ctx, sim.weatherState, sim.elapsedTime);
 
-  // 12. High-Contrast Cinematic Edge Vignette + Atmospheric Rim Bloom (screen space)
-  const bloom = ctx.createRadialGradient(
-    WORLD_W * 0.5,
-    WORLD_H * 0.36,
-    WORLD_W * 0.08,
-    WORLD_W * 0.5,
-    WORLD_H * 0.44,
-    WORLD_W * 0.62
-  );
-  bloom.addColorStop(0, 'rgba(255, 248, 220, 0.04)');
-  bloom.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = bloom;
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-
-  const vig = ctx.createRadialGradient(
-    WORLD_W * 0.5,
-    WORLD_H * 0.48,
-    WORLD_W * 0.31,
-    WORLD_W * 0.5,
-    WORLD_H * 0.5,
-    WORLD_W * 0.68
-  );
-  vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  vig.addColorStop(0.76, 'rgba(6, 8, 14, 0.14)');
-  vig.addColorStop(1, 'rgba(4, 5, 10, 0.48)');
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  // 12. High-Contrast Cinematic Edge Vignette + Atmospheric Rim Bloom (cached screen space)
+  const overlay = getScreenOverlayCanvas();
+  if (overlay) {
+    ctx.drawImage(overlay, 0, 0, WORLD_W, WORLD_H);
+  }
 
   ctx.restore(); // end DPR scale
 }
@@ -418,18 +426,18 @@ function drawBgAnimeWarrior(
   ctx.scale(facing * 0.62, 0.62);
   ctx.globalAlpha = alpha;
 
-  // Flaming anime ki aura behind warrior
+  // Flaming anime ki aura behind warrior (lightweight translucent ellipses)
   if (!isGhost) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const auraR = action === 'beam' ? 76 : action === 'stance' ? 52 : 64;
-    const grad = ctx.createRadialGradient(0, -56, 6, 0, -56, auraR);
-    grad.addColorStop(0, `${style.aura}77`);
-    grad.addColorStop(0.6, `${style.aura}22`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = `${style.aura}26`;
     ctx.beginPath();
     ctx.ellipse(0, -56, auraR * 0.72, auraR, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `${style.aura}44`;
+    ctx.beginPath();
+    ctx.ellipse(0, -56, auraR * 0.42, auraR * 0.58, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -455,7 +463,6 @@ function drawBgAnimeWarrior(
   ctx.lineCap = 'round';
   ctx.beginPath();
   if (action === 'air') {
-    // Flying anime kick
     ctx.moveTo(-4, -38);
     ctx.lineTo(-24, -12);
     ctx.moveTo(6, -38);
@@ -479,11 +486,7 @@ function drawBgAnimeWarrior(
   ctx.translate(0, -38);
   ctx.rotate(lean);
 
-  const torsoGrad = ctx.createLinearGradient(-16, -44, 18, 4);
-  torsoGrad.addColorStop(0, isGhost ? style.aura : '#334155');
-  torsoGrad.addColorStop(0.5, bodyFill);
-  torsoGrad.addColorStop(1, isGhost ? style.aura : '#090b10');
-  ctx.fillStyle = torsoGrad;
+  ctx.fillStyle = bodyFill;
   ctx.beginPath();
   ctx.moveTo(-14, -42);
   ctx.lineTo(16, -42);
@@ -616,47 +619,45 @@ function drawArenaFloor(
 export function drawGroundShadow(
   ctx: CanvasRenderingContext2D,
   f: FighterEntity,
-  elapsedTime = 0
+  _elapsedTime = 0
 ) {
   const heightAboveGround = Math.max(0, GROUND_Y - f.y);
   const scale = Math.max(0.45, 1 - heightAboveGround / 420);
   const auraColor = f.profile.palette.aura;
   const isPowered =
-    f.rage >= MAX_RAGE || f.state === 'special' || f.state === 'rage' || f.state === 'victory';
+    f.rage >= MAX_RAGE ||
+    f.state === 'special' ||
+    f.state === 'rage' ||
+    f.state === 'victory' ||
+    Boolean(f.infinityPowered) ||
+    f.gokuForm === 'infinity';
 
   ctx.save();
-  // Colored ground reflection pool under fighter
-  const auraPool = ctx.createRadialGradient(
-    f.x,
-    GROUND_Y + 7,
-    4,
-    f.x,
-    GROUND_Y + 7,
-    (isPowered ? 72 : 52) * scale
-  );
-  auraPool.addColorStop(0, `${auraColor}${isPowered ? '55' : '24'}`);
-  auraPool.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = auraPool;
+  // Colored ground reflection pool under fighter (no per-frame radial gradient allocation)
+  const poolR = (isPowered ? 72 : 52) * scale;
+  ctx.fillStyle = `${auraColor}${isPowered ? '26' : '14'}`;
   ctx.beginPath();
-  ctx.ellipse(
-    f.x,
-    GROUND_Y + 7,
-    (isPowered ? 72 : 52) * scale,
-    18 * scale,
-    0,
-    0,
-    Math.PI * 2
-  );
+  ctx.ellipse(f.x, GROUND_Y + 7, poolR, 18 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `${auraColor}${isPowered ? '3a' : '1d'}`;
+  ctx.beginPath();
+  ctx.ellipse(f.x, GROUND_Y + 7, poolR * 0.58, 10 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle mirrored silhouette reflection on polished arena floor
+  // Lightweight mirrored floor silhouette reflection
   if (heightAboveGround < 90 && f.state !== 'knockdown' && f.state !== 'defeat') {
-    const reflAlpha = (1 - heightAboveGround / 90) * 0.14;
+    const reflAlpha = (1 - heightAboveGround / 90) * 0.13;
     ctx.save();
     ctx.globalAlpha = reflAlpha;
     ctx.translate(f.x, GROUND_Y + 12 + heightAboveGround * 0.25);
     ctx.scale(f.facing * 0.85, -0.34);
-    drawFighterBody(ctx, f, 0, 0, 1, f.state, elapsedTime, true);
+    ctx.fillStyle = auraColor;
+    ctx.beginPath();
+    ctx.ellipse(-8, -28, 8, 28, 0.14, 0, Math.PI * 2);
+    ctx.ellipse(8, -28, 8, 28, -0.14, 0, Math.PI * 2);
+    ctx.ellipse(0, -86, 19, 34, 0, 0, Math.PI * 2);
+    ctx.arc(2, -135, 16, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 
@@ -833,83 +834,196 @@ function drawSuperSaiyanAura(
   introFlash = 0
 ) {
   if (f.state === 'defeat' || f.state === 'knockdown') return;
+  const gokuForm: GokuForm | null = f.profile.id === 'goku' ? (f.gokuForm ?? 'ssj1') : null;
+  const isInfinity = gokuForm === 'infinity';
+  const isSsj2 = gokuForm === 'ssj2';
+  const isDbInfinity = Boolean(f.infinityPowered) && !isInfinity;
   const isPowered =
+    isInfinity ||
+    isSsj2 ||
+    isDbInfinity ||
     introFlash > 0.1 ||
     f.rage >= MAX_RAGE ||
     f.state === 'special' ||
     f.state === 'rage' ||
     f.state === 'taunt' ||
     f.state === 'victory';
-  const pulse = 1 + Math.sin(time * 18) * 0.08 + introFlash * 0.25;
-  const flameH = (isPowered ? 164 : 134) * pulse;
-  const flameW = (isPowered ? 82 : 66) * pulse;
+  const pulse = 1 + Math.sin(time * (isInfinity ? 22 : 18)) * 0.08 + introFlash * 0.25;
+  const flameH = (isInfinity ? 186 : isSsj2 ? 174 : isPowered ? 164 : 134) * pulse;
+  const flameW = (isInfinity ? 92 : isSsj2 ? 86 : isPowered ? 82 : 66) * pulse;
 
   ctx.save();
   ctx.translate(f.x, f.y - 6);
   ctx.globalCompositeOperation = 'lighter';
 
-  // Outer Super Saiyan 1 golden ki glow
-  const outer = ctx.createRadialGradient(0, -78, 8, 0, -78, flameH * 0.92);
-  outer.addColorStop(0, 'rgba(254, 249, 195, 0.72)');
-  outer.addColorStop(0.38, 'rgba(250, 204, 21, 0.44)');
-  outer.addColorStop(0.75, 'rgba(245, 158, 11, 0.16)');
-  outer.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = outer;
-  ctx.beginPath();
-  ctx.ellipse(0, -82, flameW * 1.15, flameH * 0.85, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Animated rising Super Saiyan 1 jagged flame tongues
-  const layers = [
-    { color: 'rgba(245, 158, 11, 0.45)', wScale: 1.0, hScale: 1.0, speed: 9.5 },
-    { color: 'rgba(253, 224, 71, 0.56)', wScale: 0.78, hScale: 0.88, speed: 13.5 },
-    { color: 'rgba(254, 249, 195, 0.62)', wScale: 0.52, hScale: 0.72, speed: 17 },
-  ];
-  for (let l = 0; l < layers.length; l++) {
-    const lay = layers[l];
-    ctx.fillStyle = lay.color;
+  if (isInfinity) {
+    // INFINITY MODE (Mastered Ultra Instinct / Cosmic Silver-Cyan Aura)
+    const outer = ctx.createRadialGradient(0, -82, 10, 0, -82, flameH * 0.96);
+    outer.addColorStop(0, 'rgba(248, 250, 252, 0.85)');
+    outer.addColorStop(0.35, 'rgba(56, 189, 248, 0.52)');
+    outer.addColorStop(0.7, 'rgba(129, 140, 248, 0.24)');
+    outer.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = outer;
     ctx.beginPath();
-    ctx.moveTo(-flameW * 0.6 * lay.wScale, 0);
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
-      const side = -1 + t * 2;
-      const flicker = Math.sin(time * lay.speed + i * 1.9 + l * 2.1) * 14;
-      const tipY = -flameH * lay.hScale * (1 - Math.abs(side) * 0.36) + flicker;
-      const tipX = side * flameW * lay.wScale * (i % 2 === 0 ? 0.95 : 0.64);
-      ctx.lineTo(tipX, tipY);
-    }
-    ctx.lineTo(flameW * 0.6 * lay.wScale, 0);
-    ctx.closePath();
+    ctx.ellipse(0, -86, flameW * 1.24, flameH * 0.92, 0, 0, Math.PI * 2);
     ctx.fill();
-  }
 
-  // Super Saiyan 1 Golden Lash / Flash shockwave & crackling ki arcs
-  if (isPowered) {
-    ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2.4;
-    ctx.globalAlpha = 0.78;
-    for (let i = 0; i < 4; i++) {
-      const ang = time * 8 + (i * Math.PI) / 2;
-      const sx = Math.cos(ang) * (42 + Math.sin(time * 24 + i) * 12);
-      const sy = -82 + Math.sin(ang) * 64;
+    const infLayers = [
+      { color: 'rgba(129, 140, 248, 0.42)', wScale: 1.06, hScale: 1.04, speed: 10.5 },
+      { color: 'rgba(56, 189, 248, 0.56)', wScale: 0.82, hScale: 0.92, speed: 15.0 },
+      { color: 'rgba(248, 250, 252, 0.72)', wScale: 0.54, hScale: 0.76, speed: 20.0 },
+    ];
+    for (let l = 0; l < infLayers.length; l++) {
+      const lay = infLayers[l];
+      ctx.fillStyle = lay.color;
+      ctx.beginPath();
+      ctx.moveTo(-flameW * 0.62 * lay.wScale, 0);
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
+        const side = -1 + t * 2;
+        const wave = Math.sin(time * lay.speed + i * 1.7 + l * 2.3) * 16;
+        const tipY = -flameH * lay.hScale * (1 - Math.abs(side) * 0.34) + wave;
+        const tipX = side * flameW * lay.wScale * (i % 2 === 0 ? 0.96 : 0.68);
+        ctx.lineTo(tipX, tipY);
+      }
+      ctx.lineTo(flameW * 0.62 * lay.wScale, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Cosmic Infinity Ring Halo + Rising Galaxy Stardust Motes
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.58)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, -90, 62 * pulse, 84 * pulse, Math.sin(time * 2.4) * 0.14, 0, Math.PI * 2);
+    ctx.stroke();
+
+    for (let m = 0; m < 10; m++) {
+      const phase = (time * 1.4 + m * 0.41) % 1;
+      const mx = Math.sin(m * 2.3 + time * 4.2) * (28 + (m % 3) * 18);
+      const my = -16 - phase * 165;
+      const mr = (1 - phase) * 3.4 + 1.1;
+      ctx.fillStyle = m % 2 === 0 ? 'rgba(248, 250, 252, 0.9)' : 'rgba(56, 189, 248, 0.88)';
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Silver-cyan Infinity lightning arcs
+    ctx.strokeStyle = '#e0f2fe';
+    ctx.lineWidth = 2.2;
+    ctx.globalAlpha = 0.86;
+    for (let i = 0; i < 6; i++) {
+      const ang = time * 10 + (i * Math.PI) / 3;
+      const sx = Math.cos(ang) * (46 + Math.sin(time * 28 + i) * 14);
+      const sy = -86 + Math.sin(ang) * 70;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + Math.cos(ang + 0.4) * 16, sy - 16);
-      ctx.lineTo(sx + Math.cos(ang - 0.3) * 28, sy - 4);
+      ctx.lineTo(sx + Math.cos(ang + 0.45) * 18, sy - 18);
+      ctx.lineTo(sx + Math.cos(ang - 0.35) * 32, sy - 5);
       ctx.stroke();
+    }
+  } else {
+    // Super Saiyan 1 / Super Saiyan 2 golden ki glow (+ Infinity Round boost for Vegeta)
+    const outer = ctx.createRadialGradient(0, -78, 8, 0, -78, flameH * 0.92);
+    outer.addColorStop(0, isSsj2 ? 'rgba(254, 249, 195, 0.84)' : 'rgba(254, 249, 195, 0.72)');
+    outer.addColorStop(0.38, isDbInfinity ? 'rgba(56, 189, 248, 0.46)' : 'rgba(250, 204, 21, 0.44)');
+    outer.addColorStop(0.75, isDbInfinity ? 'rgba(250, 204, 21, 0.24)' : 'rgba(245, 158, 11, 0.16)');
+    outer.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = outer;
+    ctx.beginPath();
+    ctx.ellipse(0, -82, flameW * 1.15, flameH * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const layers = [
+      { color: isDbInfinity ? 'rgba(56, 189, 248, 0.42)' : 'rgba(245, 158, 11, 0.45)', wScale: 1.0, hScale: 1.0, speed: 9.5 },
+      { color: 'rgba(253, 224, 71, 0.58)', wScale: 0.78, hScale: 0.88, speed: 13.5 },
+      { color: 'rgba(254, 249, 195, 0.66)', wScale: 0.52, hScale: 0.72, speed: 17 },
+    ];
+    for (let l = 0; l < layers.length; l++) {
+      const lay = layers[l];
+      ctx.fillStyle = lay.color;
+      ctx.beginPath();
+      ctx.moveTo(-flameW * 0.6 * lay.wScale, 0);
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        const side = -1 + t * 2;
+        const flicker = Math.sin(time * lay.speed + i * 1.9 + l * 2.1) * (isSsj2 ? 18 : 14);
+        const tipY = -flameH * lay.hScale * (1 - Math.abs(side) * 0.36) + flicker;
+        const tipX = side * flameW * lay.wScale * (i % 2 === 0 ? 0.95 : 0.64);
+        ctx.lineTo(tipX, tipY);
+      }
+      ctx.lineTo(flameW * 0.6 * lay.wScale, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // SSJ2 always crackles with bio-electric lightning; SSJ1 sparks when powered
+    if (isPowered) {
+      const arcCount = isSsj2 ? 6 : 4;
+      ctx.lineWidth = isSsj2 ? 2.6 : 2.4;
+      ctx.globalAlpha = isSsj2 ? 0.9 : 0.78;
+      for (let i = 0; i < arcCount; i++) {
+        ctx.strokeStyle = isSsj2 && i % 2 === 0 ? '#7dd3fc' : isDbInfinity ? '#38bdf8' : '#fef08a';
+        const ang = time * (isSsj2 ? 11 : 8) + (i * Math.PI * 2) / arcCount;
+        const sx = Math.cos(ang) * (42 + Math.sin(time * 24 + i) * 14);
+        const sy = -82 + Math.sin(ang) * 66;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + Math.cos(ang + 0.4) * 17, sy - 17);
+        ctx.lineTo(sx + Math.cos(ang - 0.3) * 30, sy - 4);
+        ctx.stroke();
+      }
     }
   }
 
   if (introFlash > 0.05) {
     ctx.globalAlpha = introFlash * 0.65;
     const pillar = ctx.createLinearGradient(0, 0, 0, -320);
-    pillar.addColorStop(0, 'rgba(253, 224, 71, 0.85)');
-    pillar.addColorStop(0.55, 'rgba(250, 204, 21, 0.35)');
+    pillar.addColorStop(0, isInfinity ? 'rgba(248, 250, 252, 0.9)' : 'rgba(253, 224, 71, 0.85)');
+    pillar.addColorStop(0.55, isInfinity ? 'rgba(56, 189, 248, 0.4)' : 'rgba(250, 204, 21, 0.35)');
     pillar.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = pillar;
     ctx.fillRect(-54 * introFlash, -320, 108 * introFlash, 320);
   }
 
+  ctx.restore();
+}
+
+function drawDragonBallInfinityAura(
+  ctx: CanvasRenderingContext2D,
+  f: FighterEntity,
+  time: number
+) {
+  if (f.state === 'defeat' || f.state === 'knockdown') return;
+  const pulse = 1 + Math.sin(time * 16) * 0.09;
+  ctx.save();
+  ctx.translate(f.x, f.y - 6);
+  ctx.globalCompositeOperation = 'lighter';
+
+  const grad = ctx.createRadialGradient(0, -82, 10, 0, -82, 148 * pulse);
+  grad.addColorStop(0, 'rgba(248, 250, 252, 0.55)');
+  grad.addColorStop(0.4, `${f.profile.palette.aura}66`);
+  grad.addColorStop(0.75, 'rgba(56, 189, 248, 0.24)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(0, -84, 84 * pulse, 126 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#7dd3fc';
+  ctx.lineWidth = 2.1;
+  ctx.globalAlpha = 0.72;
+  for (let i = 0; i < 4; i++) {
+    const ang = time * 9 + (i * Math.PI) / 2;
+    const sx = Math.cos(ang) * 48;
+    const sy = -84 + Math.sin(ang) * 66;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + Math.cos(ang + 0.4) * 16, sy - 16);
+    ctx.lineTo(sx + Math.cos(ang - 0.3) * 28, sy - 4);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -925,9 +1039,11 @@ export function drawFighter(
     drawVictoryBackdropVfx(ctx, f, time);
   }
 
-  // Goku & Vegeta always radiate their iconic Super Saiyan 1 golden ki aura
+  // Goku (SSJ1 -> SSJ2 -> Infinity Mode) & Vegeta ki aura
   if (f.profile.id === 'goku' || f.profile.id === 'vegeta') {
     drawSuperSaiyanAura(ctx, f, time, introFlash);
+  } else if (f.infinityPowered) {
+    drawDragonBallInfinityAura(ctx, f, time);
   }
 
   // Sung Jin-Woo / Beru Shadow Army summoning behind fighter
@@ -2109,7 +2225,15 @@ function drawFighterBody(
     ctx.stroke();
   }
 
-  drawFighterHeadDetails(ctx, id, hairColor, palette.accent, hitFlash, isGhost);
+  drawFighterHeadDetails(
+    ctx,
+    id,
+    hairColor,
+    palette.accent,
+    hitFlash,
+    isGhost,
+    f.gokuForm ?? 'ssj1'
+  );
   ctx.restore();
 
   ctx.restore(); // end torso
@@ -2502,41 +2626,63 @@ function drawFighterHeadDetails(
   hairColor: string,
   accentColor: string,
   hitFlash: boolean,
-  isGhost: boolean
+  isGhost: boolean,
+  gokuForm: GokuForm = 'ssj1'
 ) {
   ctx.fillStyle = hairColor;
 
   if (id === 'goku') {
-    // Authentic Super Saiyan 1 multi-layered golden spiky hair + forehead locks
-    ctx.fillStyle = hitFlash ? '#ffffff' : isGhost ? hairColor : '#facc15';
+    const isInfinity = gokuForm === 'infinity';
+    const isSsj2 = gokuForm === 'ssj2';
+    // SSJ1 gold -> SSJ2 sharper electric gold -> Infinity Mode radiant silver-white hair
+    ctx.fillStyle = hitFlash
+      ? '#ffffff'
+      : isGhost
+      ? hairColor
+      : isInfinity
+      ? '#e2e8f0'
+      : isSsj2
+      ? '#fde047'
+      : '#facc15';
     ctx.beginPath();
     ctx.moveTo(-17, -2);
-    ctx.lineTo(-34, -12);
+    ctx.lineTo(isSsj2 ? -39 : isInfinity ? -36 : -34, isSsj2 ? -15 : -12);
     ctx.lineTo(-17, -17);
-    ctx.lineTo(-29, -32);
-    ctx.lineTo(-7, -24);
-    ctx.lineTo(0, -40);
+    ctx.lineTo(isSsj2 ? -33 : -29, isSsj2 ? -38 : -32);
+    ctx.lineTo(-7, -25);
+    ctx.lineTo(0, isSsj2 ? -47 : isInfinity ? -42 : -40);
     ctx.lineTo(10, -25);
-    ctx.lineTo(27, -30);
+    ctx.lineTo(isSsj2 ? 32 : 27, isSsj2 ? -36 : -30);
     ctx.lineTo(17, -14);
-    ctx.lineTo(29, -7);
+    ctx.lineTo(isSsj2 ? 33 : 29, -8);
     ctx.lineTo(15, -4);
     ctx.closePath();
     ctx.fill();
     if (!hitFlash && !isGhost) {
-      ctx.strokeStyle = '#a16207';
+      ctx.strokeStyle = isInfinity ? '#64748b' : isSsj2 ? '#b45309' : '#a16207';
       ctx.lineWidth = 1.4;
       ctx.stroke();
-      // Bright SSJ1 golden forehead locks & inner cel highlight
-      ctx.fillStyle = '#fef08a';
+      // Forehead locks & inner cel highlight
+      ctx.fillStyle = isInfinity ? '#ffffff' : isSsj2 ? '#fef9c3' : '#fef08a';
       ctx.beginPath();
-      ctx.moveTo(-4, -16);
-      ctx.lineTo(-10, -4);
-      ctx.lineTo(0, -10);
-      ctx.lineTo(6, -2);
-      ctx.lineTo(12, -11);
-      ctx.lineTo(17, -3);
-      ctx.lineTo(16, -13);
+      if (isSsj2) {
+        // Sharper swept SSJ2 twin bangs
+        ctx.moveTo(-2, -17);
+        ctx.lineTo(-8, -3);
+        ctx.lineTo(1, -11);
+        ctx.lineTo(10, -1);
+        ctx.lineTo(15, -13);
+        ctx.lineTo(20, -2);
+        ctx.lineTo(18, -14);
+      } else {
+        ctx.moveTo(-4, -16);
+        ctx.lineTo(-10, -4);
+        ctx.lineTo(0, -10);
+        ctx.lineTo(6, -2);
+        ctx.lineTo(12, -11);
+        ctx.lineTo(17, -3);
+        ctx.lineTo(16, -13);
+      }
       ctx.closePath();
       ctx.fill();
     }
@@ -3121,8 +3267,11 @@ function drawFighterHeadDetails(
       id === 'rengoku' ||
       id === 'kidbuu' ||
       id === 'gokublack';
-    const isSsj = id === 'goku' || id === 'vegeta' || id === 'trunks';
-    const irisColor = isSsj
+    const isGokuInf = id === 'goku' && gokuForm === 'infinity';
+    const isSsj = (id === 'goku' && !isGokuInf) || id === 'vegeta' || id === 'trunks';
+    const irisColor = isGokuInf
+      ? '#cbd5e1'
+      : isSsj
       ? '#14b8a6'
       : isRedEye
       ? '#ef4444'
@@ -3152,7 +3301,7 @@ function drawFighterHeadDetails(
       ctx.fill();
     } else {
       // Crisp furrowed eyebrow
-      ctx.strokeStyle = isSsj ? '#ca8a04' : '#0f172a';
+      ctx.strokeStyle = isGokuInf ? '#e2e8f0' : isSsj ? '#ca8a04' : '#0f172a';
       ctx.lineWidth = 1.9;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -3680,21 +3829,20 @@ function drawVictoryBackdropVfx(ctx: CanvasRenderingContext2D, f: FighterEntity,
   ctx.fill();
 
   if (id === 'goku') {
-    // Super Saiyan flaring golden aura + crackling ki lightning
-    const aura = ctx.createRadialGradient(f.x, f.y - 88, 12, f.x, f.y - 88, 135 * pulse);
-    aura.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
-    aura.addColorStop(0.45, 'rgba(250, 204, 21, 0.48)');
-    aura.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    const isInf = f.gokuForm === 'infinity';
+    const aura = ctx.createRadialGradient(f.x, f.y - 88, 12, f.x, f.y - 88, 140 * pulse);
+    aura.addColorStop(0, isInf ? 'rgba(248, 250, 252, 0.94)' : 'rgba(254, 240, 138, 0.92)');
+    aura.addColorStop(0.45, isInf ? 'rgba(56, 189, 248, 0.52)' : 'rgba(250, 204, 21, 0.48)');
+    aura.addColorStop(1, isInf ? 'rgba(129, 140, 248, 0)' : 'rgba(245, 158, 11, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.ellipse(f.x, f.y - 92, 92 * pulse, 132 * pulse, 0, 0, Math.PI * 2);
+    ctx.ellipse(f.x, f.y - 92, 96 * pulse, 136 * pulse, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Electric SSJ sparks
-    ctx.strokeStyle = '#fef08a';
+    ctx.strokeStyle = isInf ? '#e0f2fe' : f.gokuForm === 'ssj2' ? '#7dd3fc' : '#fef08a';
     ctx.lineWidth = 2.5;
-    for (let i = 0; i < 4; i++) {
-      const ang = time * 5 + i * 1.57;
+    for (let i = 0; i < (isInf || f.gokuForm === 'ssj2' ? 6 : 4); i++) {
+      const ang = time * 5 + i * 1.05;
       const sx = f.x + Math.cos(ang) * 58;
       const sy = f.y - 84 + Math.sin(ang) * 72;
       ctx.beginPath();

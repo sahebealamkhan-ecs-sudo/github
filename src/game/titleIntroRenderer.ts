@@ -35,6 +35,29 @@ const SCENE_TITLES = [
   'All-Star Final Clash: Heroes vs Villains',
 ];
 
+const actorCache = new Map<string, FighterEntity>();
+const projectileCache = new Map<number, Projectile>();
+let skyWashCanvas: HTMLCanvasElement | null = null;
+
+function getSkyWashCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (skyWashCanvas) return skyWashCanvas;
+  const c = document.createElement('canvas');
+  c.width = WORLD_W + 120;
+  c.height = WORLD_H + 80;
+  const gctx = c.getContext('2d');
+  if (gctx) {
+    const grad = gctx.createLinearGradient(0, 0, 0, WORLD_H + 80);
+    grad.addColorStop(0, 'rgba(9, 11, 20, 0.62)');
+    grad.addColorStop(0.62, 'rgba(14, 15, 28, 0.35)');
+    grad.addColorStop(1, 'rgba(7, 9, 15, 0.92)');
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, c.width, c.height);
+  }
+  skyWashCanvas = c;
+  return c;
+}
+
 function makeActor(
   id: FighterId,
   slot: 'p1' | 'p2',
@@ -47,9 +70,21 @@ function makeActor(
     rage?: number;
   }
 ): FighterEntity {
-  const profile: FighterProfile = getFighterById(id);
+  const key = `${slot}:${id}`;
+  const cached = actorCache.get(key);
+  if (cached) {
+    cached.x = x;
+    cached.y = y;
+    cached.facing = facing;
+    cached.state = state;
+    cached.stateTimer = elapsed;
+    cached.rage = options?.rage ?? 0;
+    cached.dashDir = facing;
+    return cached;
+  }
 
-  return {
+  const profile: FighterProfile = getFighterById(id);
+  const entity: FighterEntity = {
     slot,
     profile,
     x,
@@ -83,6 +118,8 @@ function makeActor(
     awakenedSfxPlayed: false,
     afterimages: [],
   };
+  actorCache.set(key, entity);
+  return entity;
 }
 
 function drawClashBurst(
@@ -227,7 +264,19 @@ function makeBeamOrOrb(
   coreColor: string,
   radius: number
 ): Projectile {
-  return {
+  const cached = projectileCache.get(id);
+  if (cached) {
+    cached.owner = owner;
+    cached.x = x;
+    cached.y = y;
+    cached.vx = dir * 600;
+    cached.radius = radius;
+    cached.color = color;
+    cached.coreColor = coreColor;
+    cached.kind = kind;
+    return cached;
+  }
+  const proj: Projectile = {
     id,
     owner,
     x,
@@ -243,6 +292,8 @@ function makeBeamOrOrb(
     isRage: true,
     hitApplied: false,
   };
+  projectileCache.set(id, proj);
+  return proj;
 }
 
 export function getTitleIntroMeta(elapsedTime: number): IntroSceneMeta {
@@ -308,12 +359,10 @@ export function renderTitleBattleVideo(
   }
 
   // Deep atmospheric arena wash
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
-  skyGrad.addColorStop(0, 'rgba(9, 11, 20, 0.62)');
-  skyGrad.addColorStop(0.62, 'rgba(14, 15, 28, 0.35)');
-  skyGrad.addColorStop(1, 'rgba(7, 9, 15, 0.92)');
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(-60, -40, WORLD_W + 120, WORLD_H + 80);
+  const washCanvas = getSkyWashCanvas();
+  if (washCanvas) {
+    ctx.drawImage(washCanvas, -60, -40);
+  }
 
   // Arena horizon & perspective floor
   ctx.strokeStyle = sceneIdx % 2 === 0 ? 'rgba(251, 191, 36, 0.24)' : 'rgba(244, 63, 94, 0.24)';

@@ -52,6 +52,8 @@ import {
   FighterId,
   FighterProfile,
   GameMode,
+  getGokuFormForRound,
+  isDragonBallFighter,
   MatchHistoryEntry,
   ROUNDS,
   STAGE_ASSETS,
@@ -660,14 +662,46 @@ export const FightArena: React.FC<FightArenaProps> = ({
 
     let rafId = 0;
     let lastTime = performance.now();
+    let smoothedDt = 1 / 60;
     let lastGamepadSig = '';
+
+    const cachedRect = { width: 0, height: 0 };
+    const updateCanvasRect = () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      cachedRect.width = r.width;
+      cachedRect.height = r.height;
+    };
+    updateCanvasRect();
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && canvasRef.current) {
+      resizeObserver = new ResizeObserver(updateCanvasRect);
+      resizeObserver.observe(canvasRef.current);
+    }
+    window.addEventListener('resize', updateCanvasRect);
 
     const loop = (now: number) => {
       const rawDt = Math.max(0, (now - lastTime) / 1000);
       lastTime = now;
 
+      if (document.hidden) {
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+
+      smoothedDt =
+        rawDt <= 0.04
+          ? smoothedDt * 0.35 + rawDt * 0.65
+          : Math.min(rawDt, 0.033);
+      const simDt = Math.min(0.033, smoothedDt);
+
       const liveGamepads = getConnectedGamepads();
-      const gpSig = liveGamepads.map((g) => `${g.index}:${g.label}`).join('|');
+      let gpSig = '';
+      for (let i = 0; i < liveGamepads.length; i++) {
+        if (i > 0) gpSig += '|';
+        gpSig += `${liveGamepads[i].index}:${liveGamepads[i].label}`;
+      }
       if (gpSig !== lastGamepadSig) {
         lastGamepadSig = gpSig;
         setGamepads(liveGamepads);
@@ -734,7 +768,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
         const input = mergeInputs(kbInput, gpP1.input);
         const p2Input = mergeInputs(kbP2Input, gpP2.input);
 
-        const nextHud = sim.step(rawDt, input, p2Input);
+        const nextHud = sim.step(simDt, input, p2Input);
         const impacts = sim.consumeImpactEvents();
         if (impacts.length > 0) {
           for (let idx = 0; idx < impacts.length; idx++) {
@@ -748,26 +782,30 @@ export const FightArena: React.FC<FightArenaProps> = ({
 
       const canvas = canvasRef.current;
       if (canvas) {
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const dpr = Math.min(1.5, window.devicePixelRatio || 1);
         const targetW = Math.round(WORLD_W * dpr);
         const targetH = Math.round(WORLD_H * dpr);
+        const ctx = canvas.getContext('2d', { alpha: false });
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
+          if (ctx) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'medium';
+          }
         }
-        const ctx = canvas.getContext('2d');
         if (ctx) {
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
           renderFightScene(ctx, sim, stageImagesRef.current, stageThemeRef.current);
         }
 
         // Sync compositor-only CSS aura overlays (<30% HP) directly to fighter world coordinates at 60fps
-        const rect = canvas.getBoundingClientRect();
-        if (rect.width > 0 && rect.height > 0) {
-          const coverScale = Math.max(rect.width / WORLD_W, rect.height / WORLD_H);
-          const offsetX = (rect.width - WORLD_W * coverScale) * 0.5;
-          const offsetY = (rect.height - WORLD_H * coverScale) * 0.5;
+        if (cachedRect.width <= 0 || cachedRect.height <= 0) {
+          updateCanvasRect();
+        }
+        if (cachedRect.width > 0 && cachedRect.height > 0) {
+          const coverScale = Math.max(cachedRect.width / WORLD_W, cachedRect.height / WORLD_H);
+          const offsetX = (cachedRect.width - WORLD_W * coverScale) * 0.5;
+          const offsetY = (cachedRect.height - WORLD_H * coverScale) * 0.5;
           const clampedCamX = Math.max(WORLD_W * 0.42, Math.min(WORLD_W * 0.58, sim.camX));
           const totalScale = sim.camZoom * coverScale;
           const isCombatActive = sim.roundPhase === 'FIGHT';
@@ -801,6 +839,8 @@ export const FightArena: React.FC<FightArenaProps> = ({
     rafId = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', updateCanvasRect);
       soundEngine.stopVoiceLines();
     };
   }, [p1Profile, p2Profile, mode, difficulty, matchKey]);
@@ -837,9 +877,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
   const p1MaxHp = hud.p1MaxHp || MAX_HP;
   const p2MaxHp = hud.p2MaxHp || MAX_HP;
   const p1HpPct = Math.max(0, Math.min(100, (hud.p1Hp / p1MaxHp) * 100));
-  const p1LagPct = Math.max(0, Math.min(100, (hud.p1DisplayHp / p1MaxHp) * 100));
   const p2HpPct = Math.max(0, Math.min(100, (hud.p2Hp / p2MaxHp) * 100));
-  const p2LagPct = Math.max(0, Math.min(100, (hud.p2DisplayHp / p2MaxHp) * 100));
   const p1RagePct = Math.max(0, Math.min(100, (hud.p1Rage / MAX_RAGE) * 100));
   const p2RagePct = Math.max(0, Math.min(100, (hud.p2Rage / MAX_RAGE) * 100));
 
@@ -863,6 +901,33 @@ export const FightArena: React.FC<FightArenaProps> = ({
   }, [p1LowHpAwakened, p2LowHpAwakened]);
 
   const activeP2 = hud.p2Profile ?? p2Profile;
+
+  const p1GokuForm = p1Profile.id === 'goku' ? getGokuFormForRound(hud.roundNumber) : undefined;
+  const p2GokuForm = activeP2.id === 'goku' ? getGokuFormForRound(hud.roundNumber) : undefined;
+  const p1DbInfinity = hud.roundNumber === 3 && isDragonBallFighter(p1Profile);
+  const p2DbInfinity = hud.roundNumber === 3 && isDragonBallFighter(activeP2);
+
+  const p1AuraHex =
+    p1GokuForm === 'infinity' || p1DbInfinity ? '#38bdf8' : p1Profile.palette.aura;
+  const p1CoreHex =
+    p1GokuForm === 'infinity' || p1DbInfinity
+      ? '#f8fafc'
+      : p1GokuForm === 'ssj2'
+      ? '#7dd3fc'
+      : p1Profile.id === 'vegeta'
+      ? '#fef08a'
+      : p1Profile.palette.beamCore;
+
+  const p2AuraHex =
+    p2GokuForm === 'infinity' || p2DbInfinity ? '#38bdf8' : activeP2.palette.aura;
+  const p2CoreHex =
+    p2GokuForm === 'infinity' || p2DbInfinity
+      ? '#f8fafc'
+      : p2GokuForm === 'ssj2'
+      ? '#7dd3fc'
+      : activeP2.id === 'vegeta'
+      ? '#fef08a'
+      : activeP2.palette.beamCore;
 
   const p1HomeTheme = getHomeWorldTheme(p1Profile);
   const p2HomeTheme = getHomeWorldTheme(activeP2);
@@ -953,11 +1018,8 @@ export const FightArena: React.FC<FightArenaProps> = ({
           style={
             {
               opacity: p1LowHpAwakened ? 1 : 0,
-              '--aura-color': p1Profile.palette.aura,
-              '--aura-core':
-                p1Profile.id === 'goku' || p1Profile.id === 'vegeta'
-                  ? '#fef08a'
-                  : p1Profile.palette.beamCore,
+              '--aura-color': p1AuraHex,
+              '--aura-core': p1CoreHex,
             } as React.CSSProperties
           }
         >
@@ -1016,11 +1078,8 @@ export const FightArena: React.FC<FightArenaProps> = ({
           style={
             {
               opacity: p2LowHpAwakened ? 1 : 0,
-              '--aura-color': activeP2.palette.aura,
-              '--aura-core':
-                activeP2.id === 'goku' || activeP2.id === 'vegeta'
-                  ? '#fef08a'
-                  : activeP2.palette.beamCore,
+              '--aura-color': p2AuraHex,
+              '--aura-core': p2CoreHex,
             } as React.CSSProperties
           }
         >
@@ -1088,18 +1147,18 @@ export const FightArena: React.FC<FightArenaProps> = ({
                   style={
                     p1LowHpAwakened
                       ? {
-                          borderColor: p1Profile.palette.aura,
-                          boxShadow: `0 0 18px ${p1Profile.palette.aura}, 0 0 8px ${p1Profile.palette.beamCore}`,
+                          borderColor: p1AuraHex,
+                          boxShadow: `0 0 18px ${p1AuraHex}, 0 0 8px ${p1CoreHex}`,
                         }
                       : undefined
                   }
                 >
-                  <FighterPortrait fighter={p1Profile} className="w-full h-full" />
+                  <FighterPortrait fighter={p1Profile} className="w-full h-full" gokuForm={p1GokuForm} />
                   {p1LowHpAwakened && (
                     <div
                       className="pointer-events-none absolute inset-0 mix-blend-screen"
                       style={{
-                        background: `radial-gradient(circle at 50% 60%, transparent 35%, ${p1Profile.palette.aura}88 100%)`,
+                        background: `radial-gradient(circle at 50% 60%, transparent 35%, ${p1AuraHex}88 100%)`,
                       }}
                     />
                   )}
@@ -1116,12 +1175,37 @@ export const FightArena: React.FC<FightArenaProps> = ({
                     >
                       {p1Profile.team === 'HERO' ? 'HERO' : 'VILLAIN'}
                     </span>
+                    {p1GokuForm && (
+                      <span
+                        className={`text-[10px] font-mono-num font-bold uppercase tracking-wider shrink-0 ${
+                          p1GokuForm === 'infinity'
+                            ? 'text-sky-300'
+                            : p1GokuForm === 'ssj2'
+                            ? 'text-amber-300'
+                            : 'text-amber-400/90'
+                        }`}
+                      >
+                        · {p1GokuForm === 'infinity' ? 'INFINITY' : p1GokuForm.toUpperCase()}
+                      </span>
+                    )}
+                    {!p1GokuForm && p1DbInfinity && (
+                      <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider shrink-0 text-sky-300">
+                        · INFINITY POWER
+                      </span>
+                    )}
                     {p1LowHpAwakened && (
                       <span
                         className="text-[10px] font-mono-num font-bold uppercase tracking-wider shrink-0 animate-rage-pulse"
-                        style={{ color: p1Profile.palette.aura }}
+                        style={{ color: p1AuraHex }}
                       >
-                        · {p1Profile.id === 'goku' || p1Profile.id === 'vegeta' ? 'SSJ SURGE' : 'AWAKENED'}
+                        ·{' '}
+                        {p1GokuForm === 'infinity' || p1DbInfinity
+                          ? 'INFINITY SURGE'
+                          : p1GokuForm === 'ssj2'
+                          ? 'SSJ2 SURGE'
+                          : p1Profile.id === 'goku' || p1Profile.id === 'vegeta'
+                          ? 'SSJ SURGE'
+                          : 'AWAKENED'}
                       </span>
                     )}
                   </div>
@@ -1147,8 +1231,8 @@ export const FightArena: React.FC<FightArenaProps> = ({
               }
             >
               <div
-                className="absolute inset-y-0 right-0 bg-amber-300/85 transition-transform duration-100"
-                style={{ width: `${p1LagPct}%` }}
+                className="absolute inset-y-0 right-0 bg-amber-300/85 transition-[width] duration-300 ease-out"
+                style={{ width: `${p1HpPct}%` }}
               />
               <div
                 className={`absolute inset-y-0 right-0 ${
@@ -1317,18 +1401,18 @@ export const FightArena: React.FC<FightArenaProps> = ({
                   style={
                     p2LowHpAwakened
                       ? {
-                          borderColor: activeP2.palette.aura,
-                          boxShadow: `0 0 18px ${activeP2.palette.aura}, 0 0 8px ${activeP2.palette.beamCore}`,
+                          borderColor: p2AuraHex,
+                          boxShadow: `0 0 18px ${p2AuraHex}, 0 0 8px ${p2CoreHex}`,
                         }
                       : undefined
                   }
                 >
-                  <FighterPortrait fighter={activeP2} className="w-full h-full" />
+                  <FighterPortrait fighter={activeP2} className="w-full h-full" gokuForm={p2GokuForm} />
                   {p2LowHpAwakened && (
                     <div
                       className="pointer-events-none absolute inset-0 mix-blend-screen"
                       style={{
-                        background: `radial-gradient(circle at 50% 60%, transparent 35%, ${activeP2.palette.aura}88 100%)`,
+                        background: `radial-gradient(circle at 50% 60%, transparent 35%, ${p2AuraHex}88 100%)`,
                       }}
                     />
                   )}
@@ -1353,12 +1437,37 @@ export const FightArena: React.FC<FightArenaProps> = ({
                         ? 'HERO'
                         : 'VILLAIN'}
                     </span>
+                    {p2GokuForm && (
+                      <span
+                        className={`text-[10px] font-mono-num font-bold uppercase tracking-wider shrink-0 ${
+                          p2GokuForm === 'infinity'
+                            ? 'text-sky-300'
+                            : p2GokuForm === 'ssj2'
+                            ? 'text-amber-300'
+                            : 'text-amber-400/90'
+                        }`}
+                      >
+                        {p2GokuForm === 'infinity' ? 'INFINITY' : p2GokuForm.toUpperCase()} ·
+                      </span>
+                    )}
+                    {!p2GokuForm && p2DbInfinity && (
+                      <span className="text-[10px] font-mono-num font-bold uppercase tracking-wider shrink-0 text-sky-300">
+                        INFINITY POWER ·
+                      </span>
+                    )}
                     {p2LowHpAwakened && (
                       <span
                         className="text-[10px] font-mono-num font-bold uppercase tracking-wider shrink-0 animate-rage-pulse"
-                        style={{ color: activeP2.palette.aura }}
+                        style={{ color: p2AuraHex }}
                       >
-                        {activeP2.id === 'goku' || activeP2.id === 'vegeta' ? 'SSJ SURGE' : 'AWAKENED'} ·
+                        {p2GokuForm === 'infinity' || p2DbInfinity
+                          ? 'INFINITY SURGE'
+                          : p2GokuForm === 'ssj2'
+                          ? 'SSJ2 SURGE'
+                          : activeP2.id === 'goku' || activeP2.id === 'vegeta'
+                          ? 'SSJ SURGE'
+                          : 'AWAKENED'}{' '}
+                        ·
                       </span>
                     )}
                   </div>
@@ -1384,8 +1493,8 @@ export const FightArena: React.FC<FightArenaProps> = ({
               }
             >
               <div
-                className="absolute inset-y-0 left-0 bg-amber-300/85 transition-transform duration-100"
-                style={{ width: `${p2LagPct}%` }}
+                className="absolute inset-y-0 left-0 bg-amber-300/85 transition-[width] duration-300 ease-out"
+                style={{ width: `${p2HpPct}%` }}
               />
               <div
                 className={`absolute inset-y-0 left-0 ${
@@ -1474,7 +1583,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
           <div className="pointer-events-none absolute left-5 md:left-10 top-32 z-10 flex flex-col items-start">
             <div
               key={`p1-combo-${p1ComboPopKey}`}
-              className={`animate-combo-pop min-w-[196px] md:min-w-[230px] px-3.5 py-2.5 bg-[#090b10]/92 border-l-4 border-y border-r rounded-r-lg shadow-2xl backdrop-blur-xs ${
+              className={`animate-combo-pop min-w-[196px] md:min-w-[230px] px-3.5 py-2.5 bg-[#090b10]/94 border-l-4 border-y border-r rounded-r-lg shadow-2xl ${
                 p1AtMaxFinalPower
                   ? 'border-l-amber-300 border-amber-400/60 shadow-[0_0_26px_rgba(251,191,36,0.45)]'
                   : hud.p1Combo >= 5
@@ -1530,7 +1639,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-xs bg-slate-900/95 border border-white/15">
                   <div
-                    className={`h-full origin-left transition-[width] duration-75 linear ${
+                    className={`h-full origin-left transition-[width] duration-150 linear ${
                       p1LowWindow
                         ? 'bg-gradient-to-r from-rose-500 to-amber-400'
                         : p1AtMaxFinalPower
@@ -1571,7 +1680,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
           <div className="pointer-events-none absolute right-5 md:right-10 top-32 z-10 flex flex-col items-end text-right">
             <div
               key={`p2-combo-${p2ComboPopKey}`}
-              className={`animate-combo-pop min-w-[196px] md:min-w-[230px] px-3.5 py-2.5 bg-[#090b10]/92 border-r-4 border-y border-l rounded-l-lg shadow-2xl backdrop-blur-xs ${
+              className={`animate-combo-pop min-w-[196px] md:min-w-[230px] px-3.5 py-2.5 bg-[#090b10]/94 border-r-4 border-y border-l rounded-l-lg shadow-2xl ${
                 p2AtMaxFinalPower
                   ? 'border-r-rose-300 border-rose-400/60 shadow-[0_0_26px_rgba(244,63,94,0.45)]'
                   : hud.p2Combo >= 5
@@ -1627,7 +1736,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-xs bg-slate-900/95 border border-white/15">
                   <div
-                    className={`h-full ml-auto origin-right transition-[width] duration-75 linear ${
+                    className={`h-full ml-auto origin-right transition-[width] duration-150 linear ${
                       p2LowWindow
                         ? 'bg-gradient-to-l from-amber-400 to-rose-500'
                         : 'bg-gradient-to-l from-purple-400 to-rose-400'
@@ -1673,9 +1782,9 @@ export const FightArena: React.FC<FightArenaProps> = ({
             <div className="animate-banner-slam text-center">
               {isRoundIntroBanner ? (
                 <div
-                  className={`relative px-10 md:px-16 py-5 border-y-2 bg-[#090b10]/88 backdrop-blur-sm shadow-2xl ${
+                  className={`relative px-10 md:px-16 py-5 border-y-2 bg-[#090b10]/94 shadow-2xl ${
                     isFinalRound
-                      ? 'border-rose-500 shadow-[0_0_48px_rgba(244,63,94,0.45)]'
+                      ? 'border-sky-400 shadow-[0_0_48px_rgba(56,189,248,0.48)]'
                       : isRoundTwo
                       ? 'border-amber-400 shadow-[0_0_40px_rgba(251,191,36,0.38)]'
                       : 'border-sky-400 shadow-[0_0_38px_rgba(56,189,248,0.35)]'
@@ -1684,14 +1793,14 @@ export const FightArena: React.FC<FightArenaProps> = ({
                   <div
                     className={`font-mono-num text-[11px] md:text-xs font-bold tracking-[0.34em] uppercase mb-1 ${
                       isFinalRound
-                        ? 'text-rose-300'
+                        ? 'text-sky-300'
                         : isRoundTwo
                         ? 'text-amber-300'
                         : 'text-sky-300'
                     }`}
                   >
                     {isFinalRound
-                      ? 'Stage 03 · Decisive Climax'
+                      ? 'Stage 03 · Infinity Surge'
                       : isRoundTwo
                       ? 'Stage 02 · Rising Intensity'
                       : 'Stage 01 · Opening Clash'}
@@ -1700,7 +1809,7 @@ export const FightArena: React.FC<FightArenaProps> = ({
                   <div
                     className={`font-display text-7xl md:text-9xl font-black tracking-wider uppercase leading-none drop-shadow-[0_6px_24px_rgba(0,0,0,0.95)] ${
                       isFinalRound
-                        ? 'text-transparent bg-clip-text bg-gradient-to-b from-amber-200 via-rose-400 to-red-600'
+                        ? 'text-transparent bg-clip-text bg-gradient-to-b from-white via-sky-200 to-indigo-400'
                         : isRoundTwo
                         ? 'text-transparent bg-clip-text bg-gradient-to-b from-white via-amber-200 to-amber-500'
                         : 'text-transparent bg-clip-text bg-gradient-to-b from-white via-sky-100 to-sky-400'
@@ -1771,7 +1880,15 @@ export const FightArena: React.FC<FightArenaProps> = ({
                     boxShadow: `0 0 26px ${hud.specialCinematic.accentHex}88`,
                   }}
                 >
-                  <FighterPortrait fighter={hud.specialCinematic.fighter} className="w-full h-full" />
+                  <FighterPortrait
+                    fighter={hud.specialCinematic.fighter}
+                    className="w-full h-full"
+                    gokuForm={
+                      hud.specialCinematic.fighter.id === 'goku'
+                        ? getGokuFormForRound(hud.roundNumber)
+                        : undefined
+                    }
+                  />
                 </div>
 
                 {/* Move Name, Character Badge & Incantation */}
@@ -1845,7 +1962,15 @@ export const FightArena: React.FC<FightArenaProps> = ({
               className="w-10 h-10 rounded-lg overflow-hidden border shrink-0 bg-[#111622]"
               style={{ borderColor: hud.tauntCallout.fighter.palette.beamCore }}
             >
-              <FighterPortrait fighter={hud.tauntCallout.fighter} className="w-full h-full" />
+              <FighterPortrait
+                fighter={hud.tauntCallout.fighter}
+                className="w-full h-full"
+                gokuForm={
+                  hud.tauntCallout.fighter.id === 'goku'
+                    ? getGokuFormForRound(hud.roundNumber)
+                    : undefined
+                }
+              />
             </div>
             <div className="min-w-0">
               <div
@@ -1881,7 +2006,15 @@ export const FightArena: React.FC<FightArenaProps> = ({
               className="w-12 h-12 rounded-lg overflow-hidden border-2 shrink-0 bg-[#111622]"
               style={{ borderColor: hud.victoryFighter.palette.beamCore }}
             >
-              <FighterPortrait fighter={hud.victoryFighter} className="w-full h-full" />
+              <FighterPortrait
+                fighter={hud.victoryFighter}
+                className="w-full h-full"
+                gokuForm={
+                  hud.victoryFighter.id === 'goku'
+                    ? getGokuFormForRound(hud.roundNumber)
+                    : undefined
+                }
+              />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
